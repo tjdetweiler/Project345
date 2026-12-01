@@ -53,6 +53,7 @@ details p{font-size:13.5px;margin:6px 0}
   <div class="mut" id="prev" style="margin-top:8px"></div>
   <div class="acts"><button class="pri" id="save">Confirm and add calendar event</button></div>
 </div>
+<div style="margin:8px 0"><label>Search by ticker or company name (searches all stocks, ignoring the filters)</label><input id="q" type="search" placeholder="For example IKT" autocomplete="off"></div>
 <div id="list"></div>
 <div class="acts" id="pager" style="display:none"><button id="pp">‹ Prev</button><span class="mut" id="pt" style="align-self:center;flex:none"></span><button id="pn">Next ›</button></div>
 <div class="warn">Data comes from TradingView, Yahoo Finance, Interactive Brokers, FINRA and SEC filings, and can be wrong, delayed or missing. Short interest is only reported twice a month. Scores are rule-based rankings that have not been back-tested, and they are not predictions. The take-profit and stop-loss prices are estimates from recent price ranges. A stop does not protect you from gaps or halts. Penny stocks can fall fast. This is not financial advice, and I am not a financial advisor.</div>
@@ -109,7 +110,7 @@ details p{font-size:13.5px;margin:6px 0}
 
 <script>
 (function(){
-var K="sq_v1",S={h:[]},D={stocks:[]},PG=0,FD="selected",FP="all",FS=0,SEL={"Qualified entry":1,"Watchlist":1};
+var K="sq_v1",S={h:[]},D={stocks:[]},PG=0,FD="selected",FP="all",FS=0,Q="",SEL={"Qualified entry":1,"Watchlist":1};
 try{var r=localStorage.getItem(K);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
 function sv(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
 function $(i){return document.getElementById(i)}
@@ -142,11 +143,12 @@ function card(r){
  '<label class="sw"><input type="checkbox" data-t="'+esc(r.t)+'"'+(held(r.t)?" checked":"")+'> I bought this</label></div>'}
 
 function render(){
- var all=(D.stocks||[]).filter(function(r){var dOk=FD==="all"||(FD==="selected"?SEL[r.decision]:r.decision===FD);return dOk&&(FP==="all"||r.progress===FP)&&r.score>=FS});
+ var qq=Q.trim().toLowerCase();
+ var all=(D.stocks||[]).filter(function(r){if(qq)return r.t.toLowerCase().indexOf(qq)>-1||String(r.name||"").toLowerCase().indexOf(qq)>-1;var dOk=FD==="all"||(FD==="selected"?SEL[r.decision]:r.decision===FD);return dOk&&(FP==="all"||r.progress===FP)&&r.score>=FS});
  var pages=Math.max(1,Math.ceil(all.length/10));if(PG>=pages)PG=pages-1;if(PG<0)PG=0;
- $("cnt").textContent=all.length+" shown of "+(D.stocks||[]).length;
+ $("cnt").textContent=qq?all.length+" found for “"+Q.trim()+"” (filters ignored)":all.length+" shown of "+(D.stocks||[]).length;
  $("pager").style.display=pages>1?"flex":"none";$("pt").textContent="Page "+(PG+1)+" of "+pages;$("pp").disabled=PG===0;$("pn").disabled=PG>=pages-1;
- $("list").innerHTML=all.length?all.slice(PG*10,PG*10+10).map(card).join(""):'<div class="card mut">No stock matches these filters. On many days no stock qualifies, because the rules are strict. Try the Wait or Reject filters to see why stocks were left out.</div>';
+ $("list").innerHTML=all.length?all.slice(PG*10,PG*10+10).map(card).join(""):qq?'<div class="card mut">No stock found. It may not have passed the first filters in the last scan: price from $0.30 to $5, short float of 15% or more, and enough daily volume.</div>':'<div class="card mut">No stock matches these filters. On many days no stock qualifies, because the rules are strict. Try the Wait or Reject filters to see why stocks were left out.</div>';
  Array.prototype.forEach.call($("list").querySelectorAll("[data-t]"),function(b){b.onchange=function(){var t=b.getAttribute("data-t");
   if(b.checked)openSheet(t);else{S.h=S.h.filter(function(h){return h.t!==t||h.sold});sv();rh();render()}}})}
 
@@ -192,6 +194,7 @@ async function load(){$("st").textContent="Loading…";
   $("st").textContent=(D.asof?"Last scan: "+D.asof+" ("+(D.session||"")+")":"")+(m?" · Market: "+(m.ok?"Supportive":"Weak")+", VIX "+Math.round(m.vix):"")+(c.Reject!=null?" · Selected: "+((c["Qualified entry"]||0)+(c.Watchlist||0))+", Wait: "+(c.Wait||0)+", Reject: "+(c.Reject||0)+", Data check failed: "+(c["Data check failed"]||0):"");
   render();rh()}
  catch(e){$("st").textContent="Couldn’t load the latest scan."}}
+$("q").oninput=function(){Q=$("q").value;PG=0;render()};
 $("fd").onchange=function(){FD=$("fd").value;PG=0;render()};$("fp").onchange=function(){FP=$("fp").value;PG=0;render()};$("fs").onchange=function(){FS=+$("fs").value;PG=0;render()};
 $("pp").onclick=function(){PG--;render();$("cnt").scrollIntoView()};$("pn").onclick=function(){PG++;render();$("cnt").scrollIntoView()};
 $("rf").onclick=load;
