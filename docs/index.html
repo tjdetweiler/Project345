@@ -25,6 +25,7 @@ input,select{width:100%;font:inherit;padding:9px;border:1px solid var(--bd);bord
 .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}.chip{font-size:12px;border:1px solid var(--bd);border-radius:8px;padding:2px 7px}
 .chip.g{border-color:var(--g)}.chip.r{border-color:var(--r)}
 .dsec{margin-top:8px;padding-top:8px;border-top:1px solid var(--bd);font-size:13.5px}.dsec>summary{cursor:pointer}
+.lh{font-weight:700;margin:14px 0 4px;border-top:1px solid var(--bd);padding-top:8px}
 .warn{font-size:12px;color:var(--mut);border-left:3px solid var(--y);padding-left:8px;margin:12px 0}
 .hide{display:none}.acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.acts>*{flex:1 1 auto;padding:9px 10px;font-size:14px}
 .sw{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:15px;color:var(--tx)}.sw input{width:24px;height:24px;flex:none}
@@ -35,7 +36,7 @@ details p{font-size:13.5px;margin:6px 0}
 <body>
 <div id="wrap"><main>
 <h1>Short Squeeze Screener</h1>
-<div class="sub">Selected stocks by default. Use the filters to see the rest. Updated before the market opens and after it closes.</div>
+<div class="sub">Selected stocks by default. Use the filters to see the rest.<br><span id="sched"></span></div>
 <button class="pri" id="rf" style="width:100%">Refresh</button>
 <div class="mut" id="st" style="margin-top:6px"></div>
 <div class="row" style="margin:8px 0">
@@ -49,63 +50,69 @@ details p{font-size:13.5px;margin:6px 0}
 <div id="sheet" class="card hide">
   <div class="top"><div class="tk" id="s_t"></div><button id="s_x">Cancel</button></div>
   <div class="row" style="margin-top:8px"><div><label>Buy date</label><input id="b_d" type="date"></div><div><label>Buy price $</label><input id="b_p" type="number" step="0.001" inputmode="decimal"></div><div><label>Shares</label><input id="b_q" type="number" inputmode="numeric"></div></div>
-  <div class="row" style="margin-top:8px"><div><label>Take profit $</label><input id="b_g" type="number" step="0.001" inputmode="decimal"></div><div><label>Stop loss $</label><input id="b_l" type="number" step="0.001" inputmode="decimal"></div><div><label>Reminder time (phone clock)</label><input id="b_tm" type="time" value="20:00"></div></div>
+  <div class="row" style="margin-top:8px"><div><label>Take profit $</label><input id="b_g" type="number" step="0.001" inputmode="decimal"></div><div><label>Stop loss $</label><input id="b_l" type="number" step="0.001" inputmode="decimal"></div><div><label>Reminder time (your local time)</label><input id="b_tm" type="time" value="20:00"></div></div>
   <div class="mut" id="prev" style="margin-top:8px"></div>
   <div class="acts"><button class="pri" id="save">Confirm and add calendar event</button></div>
 </div>
 <div style="margin:8px 0"><label>Search by ticker or company name (searches all stocks, ignoring the filters)</label><input id="q" type="search" placeholder="For example IKT" autocomplete="off"></div>
 <div id="list"></div>
 <div class="acts" id="pager" style="display:none"><button id="pp">‹ Prev</button><span class="mut" id="pt" style="align-self:center;flex:none"></span><button id="pn">Next ›</button></div>
-<div class="warn">Data comes from TradingView, Yahoo Finance, Interactive Brokers, FINRA and SEC filings, and can be wrong, delayed or missing. Short interest is only reported twice a month. Scores are rule-based rankings that have not been back-tested, and they are not predictions. The take-profit and stop-loss prices are estimates from recent price ranges. A stop does not protect you from gaps or halts. Penny stocks can fall fast. This is not financial advice, and I am not a financial advisor.</div>
+<div class="warn"><strong>Data:</strong> Comes from TradingView, Yahoo Finance, Interactive Brokers, FINRA and SEC filings. It can be wrong, delayed or missing.<br>
+<strong>Short interest:</strong> Reported only twice a month.<br>
+<strong>Scores:</strong> Rule-based rankings that have not been back-tested. They are not predictions.<br>
+<strong>Prices:</strong> Take-profit and stop-loss prices are estimates from recent price ranges. A stop does not protect you from gaps or halts.<br>
+<strong>Risk:</strong> Penny stocks can fall fast.<br>
+<strong>Not advice:</strong> This is not financial advice, and the author is not a financial advisor.</div>
 </main>
 <aside id="side"><details class="card" id="help">
 <summary style="font-weight:600;cursor:pointer">What the symbols and trends mean</summary>
 <div style="font-size:13.5px;margin-top:8px">
-<p><b>Symbols</b><br><span class="g"><b>✓</b></span>: The check supports a squeeze.<br><span class="r"><b>✗</b></span>: The data was found but does not support it.<br><span class="mut"><b>?</b></span>: The data is not available. It is not a fail.</p>
-<p><b>Score out of 100</b><br><span class="g">70 or more</span>: Strong setup. <span class="y">50 to 69</span>: Moderate. <span class="r">Below 50</span>: Weak. It blends four scores: Vulnerability (40%), Catalyst (15%), Confirmation (30%) and Entry quality (15%). Related indicators are grouped so they are not counted twice.</p>
-<p><b>Decision</b> (the filter at the top lets you see every group)<br>Qualified entry: Vulnerable, confirmed, acceptable risk. Watchlist: Promising, but something is missing. Wait: Not confirmed yet. Reject: A serious problem or too weak. Data check failed: The numbers did not pass sanity checks, so the stock was not rated on them.</p>
-<p><b>Data checks</b><br>Yahoo’s float and short data can lag behind splits and share changes. A stock fails the check when its average daily volume is larger than its float, its short float is above 60%, its float is larger than its shares outstanding, shares short exceed the float, or it had a split in the last 120 days. The affected values then show “Unreliable”, and the reason is listed under Warnings.</p>
-<p><b>Progress</b><br>Developing: Setup exists, buying is early. Active: Volume and price are pushing up. Weakening: Price lost its support. Exhaustion risk: Overextended, or signs of a reversal.</p>
-
-<p><b>Sections</b><br>Tap Squeeze setup, Entry confirmation or Catalyst and market to open it. When closed, it shows how many checks pass: Strong (70% or more), Mixed (40–69%) or Weak.</p>
-<p><b>Trade plan</b><br>
-<i>Take profit:</i> The nearer of 2 times your risk and the next resistance above. <i>Stretch target:</i> 3.5 times risk, or the 60-day high. <i>Stop loss:</i> Below the recent swing low, at most 25% under the price. <i>Reward to risk:</i> Take profit distance divided by stop distance. <i>Sell by:</i> Trading days equal to days to cover, between 2 and 10. <i>Position size:</i> Shares that risk 1% of $10,000 if the stop is hit. Scale it to your own account.</p>
-
-<p><b>Squeeze setup</b></p>
-<p><b>Short float</b>: The share of tradable shares sold short. Good: High, above 20%.<br>
-<b>Days to cover</b>: Short shares divided by daily volume. Good: High, above 3.<br>
-<b>Short interest</b>: Up, Down or Flat versus the last report. Good: Up. <b>Acceleration</b>: Whether the growth itself is speeding up. <b>History</b>: Whether it is near its highest stored reading. Both need a few reports of saved history.<br>
-<b>Borrow fee</b>: The yearly cost of borrowing shares, with its trend. Good: High and rising, above 20% is expensive.<br>
-<b>Shares available to borrow</b>: What brokers can still lend, as a share of the float. Good: Low, under 1%.<br>
-<b>Hard to borrow</b>: Likely when the fee is 20% or more.<br>
-<b>Free float</b>: Shares the public can trade. Good: Smaller than most similar stocks in the same scan (the smallest third). With too few similar stocks, it is judged as under 20 million.<br>
-<b>Short sale volume</b>: The share of the latest day’s trading that was short selling (from FINRA). About 40–50% is normal because it includes market makers’ hedging. Good: High, 55% or more. It shows shorting activity, not who is trapped.<br>
-<b>Short sellers’ estimated loss</b>: Price versus the 60-day volume-weighted average, as a rough guess of where shorts entered. Good: Positive.</p>
-
-<p><b>Confirmation</b></p>
-<p><b>Relative volume</b>: Today’s volume versus normal. Good: Above 1.5, best above 2.<br>
-<b>Volume versus 20-day average</b>: Good: Above 2x.<br>
-<b>Rising volume with rising price</b>: Three days of both. Good: Yes.<br>
-<b>Float turnover</b>: Volume as a share of the float. Good: 20% or more.<br>
-<b>Dollar volume</b>: Money traded versus its 20-day average. Good: Above 1.5x.<br>
-<b>Resistance breakout</b>: A close above the highest price of the last 20 days. Good: Yes, and holding.<br>
-<b>VWAP</b>: The day’s volume-weighted average price. Good: Price above it.<br>
-<b>Moving averages</b>: Good: Above the 20 and 50-day.<br>
-<b>Price structure</b>: Good: Higher highs and higher lows.<br>
-<b>Momentum</b>: Good: Accelerating or steady.<br>
-<b>Buying pressure persistence</b>: Up days that close in the top half of their range. Good: 3 or more of 5.<br>
-<b>Gap-up</b> and <b>Breakout retest</b>: Shown only when they happen. Good: Holding.<br>
-<b>Call to put volume</b>: Good: 2 or more. <b>Call volume to open interest</b>: Good: 0.5 or more. <b>Implied volatility</b>: Good: Rising with price. Options are only a supporting signal.</p>
-
-<p><b>Catalyst and market</b></p>
-<p><b>Earnings</b>: Good: Within 14 days, but they can also cause drops.<br>
-<b>Positive headlines</b>: Keywords found in recent headlines. They are unverified, so read the news yourself.<br>
-<b>Share offerings (90 days)</b>: Filings to sell new shares. Good: 0. Offerings add supply and can end a squeeze.<br>
-<b>Cash runway</b>: Cash divided by quarterly burn. Good: 4 quarters or more.<br>
-<b>Relative strength versus small caps</b>: 20-day return minus the small-cap index. Good: Positive.<br>
-<b>Market</b>: Supportive when the S&amp;P 500 ETF is above its 50-day average and VIX is under 28.</p>
-
-<p><b>Not tracked</b><br>Borrow utilization, shares on loan, lending recalls, share lockups, dealer gamma and order-flow data are not available from free sources, so they are left out.</p>
+<p><strong>Symbols</strong><br><strong class="g">✓:</strong> The check supports a squeeze.<br><strong class="r">✗:</strong> The data was found, but it does not support a squeeze.<br><strong class="mut">?:</strong> The data is not available. It is not a fail.<br><strong>Unreliable:</strong> The data failed a sanity check and was left out of the score.</p>
+<p><strong>Score out of 100</strong><br><strong class="g">70 or more:</strong> Strong setup.<br><strong class="y">50 to 69:</strong> Moderate setup.<br><strong class="r">Below 50:</strong> Weak setup.<br><strong>Blend:</strong> Vulnerability (40%), Catalyst (15%), Confirmation (30%) and Entry quality (15%).<br><strong>Note:</strong> Related indicators are grouped, so they are not counted twice.</p>
+<p><strong>Decision</strong> (use the filter at the top to see each group)<br><strong>Qualified entry:</strong> Vulnerable, confirmed and acceptable risk.<br><strong>Watchlist:</strong> Promising, but something is missing.<br><strong>Wait:</strong> Not confirmed yet.<br><strong>Reject:</strong> A serious problem, or too weak.<br><strong>Data check failed:</strong> The numbers did not pass sanity checks, so the stock was not rated on them.</p>
+<p><strong>Data checks</strong><br><strong>What:</strong> Yahoo’s float and short data can lag behind splits and share changes.<br><strong>Fails when:</strong> Average daily volume is larger than the float, short float is above 60%, float is larger than shares outstanding, shares short exceed the float, or there was a split in the last 120 days.<br><strong>Result:</strong> The affected values show “Unreliable”, and the reason is listed under Warnings.</p>
+<p><strong>Progress</strong><br><strong>Developing:</strong> The setup exists, and buying is early.<br><strong>Active:</strong> Volume and price are pushing up.<br><strong>Weakening:</strong> Price lost its support.<br><strong>Exhaustion risk:</strong> Overextended, or showing signs of a reversal.</p>
+<p><strong>Sections</strong><br><strong>Open or close:</strong> Tap Squeeze setup, Entry confirmation or Catalyst and market.<br><strong>Summary when closed:</strong> Strong (70% or more of checks pass), Mixed (40–69%) or Weak (under 40%).</p>
+<p class="lh">Trade plan</p>
+<p><strong>Take profit:</strong> The nearer of 2 times your risk and the next resistance above.<br><strong>Stretch target:</strong> 3.5 times your risk, or the 60-day high.<br><strong>Stop loss:</strong> Below the recent swing low, at most 25% under the price.<br><strong>Reward to risk:</strong> Take-profit distance divided by stop distance.<br><strong>Sell by:</strong> Trading days equal to days to cover, between 2 and 10.<br><strong>Position size:</strong> Shares that risk 1% of $10,000 if the stop is hit. Scale it to your own account.</p>
+<p class="lh">Squeeze setup</p>
+<p><strong>Short float</strong><br><strong>What:</strong> The share of tradable shares that have been sold short.<br><strong>Good:</strong> High, above 20%.<br><strong>Bad:</strong> Low, below 10%.</p>
+<p><strong>Days to cover</strong><br><strong>What:</strong> Shares sold short divided by average daily volume.<br><strong>Good:</strong> High, above 3.<br><strong>Bad:</strong> Low, below 2.</p>
+<p><strong>Short interest</strong><br><strong>What:</strong> Whether shares sold short went Up, Down or stayed Flat since the last report.<br><strong>Good:</strong> Up.<br><strong>Bad:</strong> Down.</p>
+<p><strong>Short interest acceleration</strong><br><strong>What:</strong> Whether the growth in short interest is itself speeding up.<br><strong>Good:</strong> Yes.<br><strong>Bad:</strong> No.<br><strong>Note:</strong> Needs 3 saved reports.</p>
+<p><strong>Short interest history</strong><br><strong>What:</strong> Whether short interest is near its highest saved reading.<br><strong>Good:</strong> Near the high.<br><strong>Bad:</strong> Well below the high.<br><strong>Note:</strong> Needs 4 saved reports.</p>
+<p><strong>Borrow fee</strong><br><strong>What:</strong> The yearly cost of borrowing shares to short them, with its trend.<br><strong>Good:</strong> High (above 20%) and rising.<br><strong>Bad:</strong> Low or falling.</p>
+<p><strong>Shares available to borrow</strong><br><strong>What:</strong> The shares brokers can still lend, as a share of the float.<br><strong>Good:</strong> Low, under 1%.<br><strong>Bad:</strong> High, with plenty to borrow.</p>
+<p><strong>Hard to borrow</strong><br><strong>What:</strong> Whether the borrow fee is 20% or more.<br><strong>Good:</strong> Likely.<br><strong>Bad:</strong> No.</p>
+<p><strong>Free float</strong><br><strong>What:</strong> The shares the public can trade.<br><strong>Good:</strong> Smaller than most similar stocks in the same scan (the smallest third).<br><strong>Bad:</strong> Larger than most similar stocks.<br><strong>Note:</strong> With too few similar stocks, under 20 million shares counts as good.</p>
+<p><strong>Short sale volume</strong><br><strong>What:</strong> The share of the latest day’s trading that was short selling (from FINRA).<br><strong>Good:</strong> High, 55% or more.<br><strong>Bad:</strong> Below 50%.<br><strong>Note:</strong> About 40–50% is normal, because it includes market makers’ hedging.</p>
+<p><strong>Short sellers’ estimated loss</strong><br><strong>What:</strong> Price versus the 60-day volume-weighted average, as a rough guess of where shorts entered.<br><strong>Good:</strong> Positive, above 10%.<br><strong>Bad:</strong> Negative.</p>
+<p class="lh">Entry confirmation</p>
+<p><strong>Relative volume</strong><br><strong>What:</strong> Today’s volume compared with normal.<br><strong>Good:</strong> Above 1.5, best above 2.<br><strong>Bad:</strong> Below 1.</p>
+<p><strong>Volume versus 20-day average</strong><br><strong>What:</strong> Today’s volume compared with the last 20 days.<br><strong>Good:</strong> Above 2x.<br><strong>Bad:</strong> Below 1x.</p>
+<p><strong>Rising volume with rising price</strong><br><strong>What:</strong> Three days in a row of both.<br><strong>Good:</strong> Yes.<br><strong>Bad:</strong> No.</p>
+<p><strong>Float turnover</strong><br><strong>What:</strong> Today’s volume as a share of the float.<br><strong>Good:</strong> 20% or more.<br><strong>Bad:</strong> Below 10%.</p>
+<p><strong>Dollar volume</strong><br><strong>What:</strong> Money traded today compared with its 20-day average.<br><strong>Good:</strong> Above 1.5x.<br><strong>Bad:</strong> Below 1x.</p>
+<p><strong>Resistance breakout</strong><br><strong>What:</strong> A close above the highest price of the last 20 days.<br><strong>Good:</strong> Yes, and holding.<br><strong>Bad:</strong> No.</p>
+<p><strong>VWAP</strong><br><strong>What:</strong> The day’s volume-weighted average price.<br><strong>Good:</strong> Price above it.<br><strong>Bad:</strong> Price below it.</p>
+<p><strong>Moving averages</strong><br><strong>What:</strong> Price versus the 20-day and 50-day averages.<br><strong>Good:</strong> Above both.<br><strong>Bad:</strong> Below the 20-day.</p>
+<p><strong>Price structure</strong><br><strong>What:</strong> Whether highs and lows are rising.<br><strong>Good:</strong> Higher highs and higher lows.<br><strong>Bad:</strong> Mixed.</p>
+<p><strong>Momentum</strong><br><strong>What:</strong> The speed of the last 5 days’ price change.<br><strong>Good:</strong> Accelerating or steady.<br><strong>Bad:</strong> Fading.</p>
+<p><strong>Buying pressure persistence</strong><br><strong>What:</strong> The up days, out of the last 5, that closed in the top half of their range.<br><strong>Good:</strong> 3 or more.<br><strong>Bad:</strong> 0 to 2.</p>
+<p><strong>Gap-up</strong><br><strong>What:</strong> Shown only after a jump of 3% or more at the open.<br><strong>Good:</strong> Holding.<br><strong>Bad:</strong> Faded.</p>
+<p><strong>Breakout retest</strong><br><strong>What:</strong> Shown only when a broken resistance level becomes support.<br><strong>Good:</strong> Holding as support.<br><strong>Bad:</strong> Not applicable.</p>
+<p><strong>Call to put volume</strong><br><strong>What:</strong> Call options traded divided by put options traded.<br><strong>Good:</strong> 2 or more.<br><strong>Bad:</strong> Below 1.<br><strong>Note:</strong> Options are only a supporting signal.</p>
+<p><strong>Call volume to open interest</strong><br><strong>What:</strong> Call options traded today compared with calls already open.<br><strong>Good:</strong> 0.5 or more.<br><strong>Bad:</strong> Below 0.2.</p>
+<p><strong>Implied volatility</strong><br><strong>What:</strong> The movement the options market expects.<br><strong>Good:</strong> Rising along with price.<br><strong>Bad:</strong> Not rising.</p>
+<p class="lh">Catalyst and market</p>
+<p><strong>Earnings</strong><br><strong>What:</strong> The days until the next earnings report.<br><strong>Good:</strong> Within 14 days.<br><strong>Bad:</strong> None soon.<br><strong>Note:</strong> Earnings can also push the price down.</p>
+<p><strong>Positive headlines (unverified)</strong><br><strong>What:</strong> Keywords such as contract or approval found in recent headlines.<br><strong>Good:</strong> Some found.<br><strong>Bad:</strong> None.<br><strong>Note:</strong> They are unverified, so read the news yourself.</p>
+<p><strong>Share offerings (90 days)</strong><br><strong>What:</strong> Filings to sell new shares in the last 90 days.<br><strong>Good:</strong> 0.<br><strong>Bad:</strong> 1 or more.<br><strong>Note:</strong> New shares add supply and can end a squeeze.</p>
+<p><strong>Cash runway</strong><br><strong>What:</strong> Cash divided by quarterly cash burn.<br><strong>Good:</strong> 4 quarters or more.<br><strong>Bad:</strong> Under 2 quarters.</p>
+<p><strong>Relative strength versus small caps</strong><br><strong>What:</strong> The 20-day return minus the small-cap index return.<br><strong>Good:</strong> Positive.<br><strong>Bad:</strong> Negative.</p>
+<p><strong>Market</strong><br><strong>What:</strong> Whether the S&amp;P 500 ETF is above its 50-day average and VIX is below 28.<br><strong>Good:</strong> Supportive.<br><strong>Bad:</strong> Weak.</p>
+<p class="lh">Not tracked</p>
+<p><strong>Left out:</strong> Borrow utilization, shares on loan, lending recalls, share lockups, dealer gamma and order-flow data.<br><strong>Why:</strong> They are not available from free sources.</p>
 </div></details></aside></div>
 
 <script>
@@ -113,6 +120,14 @@ details p{font-size:13.5px;margin:6px 0}
 var K="sq_v1",S={h:[]},D={stocks:[]},PG=0,FD="selected",FP="all",FS=0,Q="",SEL={"Qualified entry":1,"Watchlist":1};
 try{var r=localStorage.getItem(K);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
 function sv(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
+var TZ=null,FB=false;
+try{TZ=Intl.DateTimeFormat().resolvedOptions().timeZone||null}catch(e){}
+if(!TZ){TZ="Asia/Kolkata";FB=true}
+function fmtDT(d){try{var o={timeZone:TZ,day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"};if(!FB)o.timeZoneName="short";return new Intl.DateTimeFormat(undefined,o).format(d)+(FB?" IST":"")}catch(e){return d.toUTCString()}}
+function fmtT(d){try{return new Intl.DateTimeFormat(undefined,{timeZone:TZ,hour:"numeric",minute:"2-digit"}).format(d)}catch(e){return ""}}
+function utcDate(s){var m=/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(s||"");return m?new Date(Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5])):null}
+function sched(){var n=new Date(),y=n.getUTCFullYear(),m=n.getUTCMonth(),d=n.getUTCDate(),zn=FB?"Indian Standard Time":TZ.replace(/_/g," ");
+ $("sched").innerHTML="<strong>Scans run:</strong> Weekdays, about "+fmtT(new Date(Date.UTC(y,m,d,11,30)))+" (before the US open) and "+fmtT(new Date(Date.UTC(y,m,d,21,30)))+" (after the US close)<br><strong>Time zone:</strong> "+esc(zn)}
 function $(i){return document.getElementById(i)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function pad(n){return(n<10?"0":"")+n}
@@ -128,16 +143,18 @@ function held(t){return S.h.some(function(h){return h.t===t&&!h.sold})}
 function summ(lines){var g=0,n=0,u=0;lines.forEach(function(l){if(l[2]===1)g++;else if(l[2]===0)n++;else u++});var k=g+n,t=k?g/k:0;
  var w=k===0?"No data":t>=.7?"Strong":t>=.4?"Mixed":"Weak";
  return'<span class="'+(k===0?"mut":t>=.7?"g":t>=.4?"y":"r")+'">'+w+'</span> <span class="mut">· '+g+" of "+lines.length+" pass"+(u?" · "+u+" unknown":"")+"</span>"}
-function sect(title,lines){return'<details class="dsec"><summary><b>'+title+"</b> · "+summ(lines)+'</summary><div class="chips">'+lines.map(chip).join("")+"</div></details>"}
+function sect(title,lines){return'<details class="dsec"><summary><strong>'+title+":</strong> "+summ(lines)+'</summary><div class="chips">'+lines.map(chip).join("")+"</div></details>"}
+function brs(a){return a.map(esc).join("<br>")}
 function card(r){
  var p=r.plan,sell=addTD(new Date(),p.hold_days),sc=r.scores,pc=r.progress==="Active"?"g":r.progress==="Developing"?"y":"r",
  dc=r.decision==="Qualified entry"?"g":r.decision==="Watchlist"?"y":"r",
- wl=r.decision==="Watchlist"?"What is missing for a qualified entry":"Why it was not selected";
+ wl=r.decision==="Watchlist"?"What is missing for a qualified entry:":"Why it was not selected:";
  return'<div class="card"><div class="top"><span class="tk">'+esc(r.t)+' <span class="mut">'+px(r.price)+'</span></span><span class="badge '+cls(r.score)+'">'+r.score+' / 100</span></div>'+
- '<div class="mut">'+esc(r.name)+' · <b class="'+dc+'">'+esc(r.decision)+'</b> · Progress: <b class="'+pc+'">'+esc(r.progress)+'</b></div>'+
- (r.warnings&&r.warnings.length?'<div class="r" style="margin-top:6px;font-size:13px">Warnings: '+r.warnings.map(esc).join(" · ")+"</div>":"")+
- (r.why&&r.why.length&&r.decision!=="Qualified entry"?'<div class="sec"><b>'+wl+'</b>'+r.why.map(esc).join(" · ")+"</div>":"")+
- '<div class="sec"><b>Trade plan</b>Entry: '+px(p.entry)+' · Take profit: <span class="g">'+px(p.t1)+' ('+sg(p.t1_pct)+')</span> · Stretch target: '+px(p.t2)+' ('+sg(p.t2_pct)+') · Stop loss: <span class="r">'+px(p.stop)+' ('+sg(p.stop_pct)+')</span><br>Reward to risk: '+p.rr.toFixed(1)+' to 1 · Sell by: '+sell.toDateString().slice(0,10)+' ('+p.hold_days+' trading days, from days to cover)'+(p.size_per_10k?'<br>Position size: About '+p.size_per_10k+' shares per $10,000 of capital at 1% risk':"")+'</div>'+
+ '<div class="mut">'+esc(r.name)+'</div>'+
+ '<div style="margin-top:4px"><strong>Decision:</strong> <strong class="'+dc+'">'+esc(r.decision)+'</strong><br><strong>Progress:</strong> <strong class="'+pc+'">'+esc(r.progress)+'</strong></div>'+
+ (r.warnings&&r.warnings.length?'<div class="r" style="margin-top:6px;font-size:13px"><strong>Warnings:</strong><br>'+brs(r.warnings)+"</div>":"")+
+ (r.why&&r.why.length&&r.decision!=="Qualified entry"?'<div class="sec"><b>'+wl+'</b>'+brs(r.why)+"</div>":"")+
+ '<div class="sec"><b>Trade plan:</b><strong>Entry:</strong> '+px(p.entry)+'<br><strong>Take profit:</strong> <span class="g">'+px(p.t1)+' ('+sg(p.t1_pct)+')</span><br><strong>Stretch target:</strong> '+px(p.t2)+' ('+sg(p.t2_pct)+')<br><strong>Stop loss:</strong> <span class="r">'+px(p.stop)+' ('+sg(p.stop_pct)+')</span><br><strong>Reward to risk:</strong> '+p.rr.toFixed(1)+' to 1<br><strong>Sell by:</strong> '+sell.toDateString().slice(0,10)+' ('+p.hold_days+' trading days, from days to cover)'+(p.size_per_10k?'<br><strong>Position size:</strong> About '+p.size_per_10k+' shares per $10,000 of capital at 1% risk':"")+'</div>'+
  sect("Squeeze setup",r.setup)+sect("Entry confirmation",r.confirm)+sect("Catalyst and market",r.context)+
  '<div class="chips" style="margin-top:8px"><span class="chip">Vulnerability: '+sc.vulnerability+'</span><span class="chip">Catalyst: '+sc.catalyst+'</span><span class="chip">Confirmation: '+sc.confirmation+'</span><span class="chip">Entry quality: '+sc.entry+'</span></div>'+
  '<label class="sw"><input type="checkbox" data-t="'+esc(r.t)+'"'+(held(r.t)?" checked":"")+'> I bought this</label></div>'}
@@ -148,7 +165,7 @@ function render(){
  var pages=Math.max(1,Math.ceil(all.length/10));if(PG>=pages)PG=pages-1;if(PG<0)PG=0;
  $("cnt").textContent=qq?all.length+" found for “"+Q.trim()+"” (filters ignored)":all.length+" shown of "+(D.stocks||[]).length;
  $("pager").style.display=pages>1?"flex":"none";$("pt").textContent="Page "+(PG+1)+" of "+pages;$("pp").disabled=PG===0;$("pn").disabled=PG>=pages-1;
- $("list").innerHTML=all.length?all.slice(PG*10,PG*10+10).map(card).join(""):qq?'<div class="card mut">No stock found. It may not have passed the first filters in the last scan: price from $0.10 to $10, short float of 15% or more, and enough daily volume.</div>':'<div class="card mut">No stock matches these filters. On many days no stock qualifies, because the rules are strict. Try the Wait or Reject filters to see why stocks were left out.</div>';
+ $("list").innerHTML=all.length?all.slice(PG*10,PG*10+10).map(card).join(""):qq?'<div class="card mut">No stock found. It may not have passed the first filters in the last scan: price from $0.30 to $5, short float of 15% or more, and enough daily volume.</div>':'<div class="card mut">No stock matches these filters. On many days no stock qualifies, because the rules are strict. Try the Wait or Reject filters to see why stocks were left out.</div>';
  Array.prototype.forEach.call($("list").querySelectorAll("[data-t]"),function(b){b.onchange=function(){var t=b.getAttribute("data-t");
   if(b.checked)openSheet(t);else{S.h=S.h.filter(function(h){return h.t!==t||h.sold});sv();rh();render()}}})}
 
@@ -157,7 +174,7 @@ function openSheet(t){cur=(D.stocks||[]).filter(function(x){return x.t===t})[0];
  $("s_t").textContent=t;$("b_d").value=iso(new Date());$("b_p").value=cur.plan.entry;$("b_g").value=cur.plan.t1;$("b_l").value=cur.plan.stop;$("sheet").classList.remove("hide");pv();$("sheet").scrollIntoView()}
 $("s_x").onclick=function(){$("sheet").classList.add("hide");render()};
 function plan(){var bd=$("b_d").value;if(!bd||!cur)return null;var n=cur.plan.hold_days,b=pd(bd);return{n:n,sell:addTD(b,n),rem:addTD(b,n-1),mid:addTD(b,Math.ceil(n/2))}}
-function pv(){var p=plan();if(!p){$("prev").textContent="";return}$("prev").textContent="Days to cover sets the plan: be out within "+p.n+" trading days. Exit reminder: "+p.rem.toDateString()+". Sell by: "+p.sell.toDateString()+"."}
+function pv(){var p=plan();if(!p){$("prev").innerHTML="";return}$("prev").innerHTML="<strong>Plan:</strong> Be out within "+p.n+" trading days (based on days to cover)<br><strong>Exit reminder:</strong> "+p.rem.toDateString()+"<br><strong>Sell by:</strong> "+p.sell.toDateString()}
 ["b_d","b_p","b_g","b_l"].forEach(function(i){$(i).oninput=pv});
 
 function calLink(title,date,tm,det){var hh=(tm||"20:00").split(":"),st=iso(date).replace(/-/g,"")+"T"+hh[0]+hh[1]+"00",
@@ -172,14 +189,14 @@ $("save").onclick=function(){var p=plan(),bp=+$("b_p").value,tp=+$("b_g").value,
  S.h=S.h.filter(function(x){return x.t!==h.t||x.sold});S.h.push(h);sv();$("sheet").classList.add("hide");rh();render();window.open(exitLink(h),"_blank")};
 
 function lastPrice(h){if(h.cp)return h.cp;var s=(D.stocks||[]).filter(function(x){return x.t===h.t})[0];return s?s.price:0}
-function pl(h){var c=lastPrice(h);if(!c)return"Enter the current price for profit or loss";var v=(c-h.bp)/h.bp*100,m="";
- if(c>=h.tp)m=" · Take profit reached, consider selling";else if(c<=h.sp)m=" · Stop reached, consider selling";else if(v>=10)m=" · Consider moving the stop to breakeven";
- return'<span class="'+(v>=0?"g":"r")+'">'+(v>=0?"+":"")+v.toFixed(1)+"%"+(h.q?" ($"+((c-h.bp)*h.q).toFixed(2)+")":"")+"</span>"+m}
-function bn(){var t=iso(new Date()),m=S.h.filter(function(h){return !h.sold&&t>=h.rem});$("ban").innerHTML=m.length?'<div class="card" style="border-color:var(--r)"><b class="r">Sell reminder due:</b> '+m.map(function(h){return esc(h.t)+" (sell by "+esc(h.sell)+")"}).join(", ")+"</div>":""}
+function pl(h){var c=lastPrice(h);if(!c)return"<strong>Profit or loss:</strong> Enter the current price";var v=(c-h.bp)/h.bp*100,m="";
+ if(c>=h.tp)m="Take profit reached, consider selling";else if(c<=h.sp)m="Stop reached, consider selling";else if(v>=10)m="Consider moving the stop to breakeven";
+ return'<strong>Profit or loss:</strong> <span class="'+(v>=0?"g":"r")+'">'+(v>=0?"+":"")+v.toFixed(1)+"%"+(h.q?" ($"+((c-h.bp)*h.q).toFixed(2)+")":"")+"</span>"+(m?"<br><strong>Note:</strong> "+m:"")}
+function bn(){var t=iso(new Date()),m=S.h.filter(function(h){return !h.sold&&t>=h.rem});$("ban").innerHTML=m.length?'<div class="card" style="border-color:var(--r)"><strong class="r">Sell reminder due:</strong><br>'+m.map(function(h){return esc(h.t)+": sell by "+esc(h.sell)}).join("<br>")+"</div>":""}
 function rh(){var o="";$("holdsw").classList.toggle("hide",!S.h.length);
  S.h.forEach(function(h,i){var due=!h.sold&&iso(new Date())>=h.rem;
   o+='<div class="card"><div class="top"><span class="tk">'+esc(h.t)+'</span><span class="badge '+(h.sold?"g":due?"r":"y")+'">'+(h.sold?"Sold":due?"Sell now":"Holding")+'</span></div>'+
-  '<div class="mut">'+h.q+' shares at '+px(h.bp)+' on '+esc(h.bd)+'<br>Take profit: '+px(h.tp)+' · Stop loss: '+px(h.sp)+'<br>Exit reminder: '+esc(h.rem)+' · Sell by: '+esc(h.sell)+'</div>'+
+  '<div style="margin-top:4px"><strong>Bought:</strong> '+h.q+' shares at '+px(h.bp)+' on '+esc(h.bd)+'<br><strong>Take profit:</strong> '+px(h.tp)+'<br><strong>Stop loss:</strong> '+px(h.sp)+'<br><strong>Exit reminder:</strong> '+esc(h.rem)+'<br><strong>Sell by:</strong> '+esc(h.sell)+'</div>'+
   '<div class="row" style="margin-top:8px"><div><label>Current price $</label><input type="number" step="0.001" inputmode="decimal" data-c="'+i+'" value="'+(h.cp||"")+'"></div><div class="mut" style="align-self:end">'+pl(h)+'</div></div>'+
   '<div class="acts"><a class="btn pri" target="_blank" rel="noopener" href="'+exitLink(h)+'">Exit event</a><a class="btn" target="_blank" rel="noopener" href="'+midLink(h)+'">Mid-trade check</a>'+(h.sold?'':'<button data-s="'+i+'">Mark sold</button>')+'<button data-d="'+i+'">Delete</button></div></div>'});
  $("holds").innerHTML=o;
@@ -191,7 +208,8 @@ function rh(){var o="";$("holdsw").classList.toggle("hide",!S.h.length);
 async function load(){$("st").textContent="Loading…";
  try{var r=await fetch("data.json?"+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;D=await r.json();PG=0;
   var c=D.counts||{},m=D.market;
-  $("st").textContent=(D.asof?"Last scan: "+D.asof+" ("+(D.session||"")+")":"")+(m?" · Market: "+(m.ok?"Supportive":"Weak")+", VIX "+Math.round(m.vix):"")+(c.Reject!=null?" · Selected: "+((c["Qualified entry"]||0)+(c.Watchlist||0))+", Wait: "+(c.Wait||0)+", Reject: "+(c.Reject||0)+", Data check failed: "+(c["Data check failed"]||0):"");
+  var t=utcDate(D.asof),sel=(c["Qualified entry"]||0)+(c.Watchlist||0);
+  $("st").innerHTML=(D.asof?"<strong>Last scan:</strong> "+(t?esc(fmtDT(t)):esc(D.asof))+" ("+esc(D.session||"")+")":"")+(m?"<br><strong>Market:</strong> "+(m.ok?"Supportive":"Weak")+" (VIX "+Math.round(m.vix)+")":"")+(c.Reject!=null?"<br><strong>Selected:</strong> "+sel+"<br><strong>Wait:</strong> "+(c.Wait||0)+"<br><strong>Reject:</strong> "+(c.Reject||0)+"<br><strong>Data check failed:</strong> "+(c["Data check failed"]||0):"");
   render();rh()}
  catch(e){$("st").textContent="Couldn’t load the latest scan."}}
 $("q").oninput=function(){Q=$("q").value;PG=0;render()};
@@ -199,7 +217,7 @@ $("fd").onchange=function(){FD=$("fd").value;PG=0;render()};$("fp").onchange=fun
 $("pp").onclick=function(){PG--;render();$("cnt").scrollIntoView()};$("pn").onclick=function(){PG++;render();$("cnt").scrollIntoView()};
 $("rf").onclick=load;
 if(window.matchMedia&&window.matchMedia("(min-width:900px)").matches)$("help").open=true;
-rh();load();
+sched();rh();load();
 })();
 </script>
 </body>
