@@ -148,7 +148,7 @@ function render(){
  var pages=Math.max(1,Math.ceil(all.length/10));if(PG>=pages)PG=pages-1;if(PG<0)PG=0;
  $("cnt").textContent=qq?all.length+" found for “"+Q.trim()+"” (filters ignored)":all.length+" shown of "+(D.stocks||[]).length;
  $("pager").style.display=pages>1?"flex":"none";$("pt").textContent="Page "+(PG+1)+" of "+pages;$("pp").disabled=PG===0;$("pn").disabled=PG>=pages-1;
- $("list").innerHTML=all.length?all.slice(PG*10,PG*10+10).map(card).join(""):qq?'<div class="card mut">No stock found. It may not have passed the first filters in the last scan: price from $0.30 to $5, short float of 15% or more, and enough daily volume.</div>':'<div class="card mut">No stock matches these filters. On many days no stock qualifies, because the rules are strict. Try the Wait or Reject filters to see why stocks were left out.</div>';
+ $("list").innerHTML=all.length?all.slice(PG*10,PG*10+10).map(card).join(""):qq?'<div class="card mut">No stock found. It may not have passed the first filters in the last scan: price from $0.30 to $10, short float of 15% or more, and enough daily volume.</div>':'<div class="card mut">No stock matches these filters. On many days no stock qualifies, because the rules are strict. Try the Wait or Reject filters to see why stocks were left out.</div>';
  Array.prototype.forEach.call($("list").querySelectorAll("[data-t]"),function(b){b.onchange=function(){var t=b.getAttribute("data-t");
   if(b.checked)openSheet(t);else{S.h=S.h.filter(function(h){return h.t!==t||h.sold});sv();rh();render()}}})}
 
