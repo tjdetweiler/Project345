@@ -8,8 +8,8 @@ import yfinance as yf
 
 CONTACT = os.environ.get("SEC_CONTACT") or "your-email@example.com"   # set the SEC_CONTACT secret on GitHub (see README)
 UA = {"User-Agent": f"Squeeze screener {CONTACT}"}
-MIN_PRICE, MAX_PRICE, MIN_AVG_VOL = 0.1, 10.0, 200_000
-MIN_FEE, MAX_CHECK, PRE_SF, KEEP_RUNS = 1.0, 700, 15.0, 60
+MIN_PRICE, MAX_PRICE, MIN_AVG_VOL = 0.3, 5.0, 200_000
+MIN_FEE, MAX_CHECK, PRE_SF, KEEP_RUNS = 1.0, 500, 15.0, 60
 DOCS = "docs"
 FEES_H, SYM_H, OLD_H = f"{DOCS}/history/fees.json", f"{DOCS}/history/symbols.json", f"{DOCS}/history.json"
 OFFERINGS = {"S-1", "S-1/A", "S-3", "S-3ASR", "424B2", "424B3", "424B4", "424B5"}
@@ -195,7 +195,7 @@ def yahoo_info(t):
     return {"t": t, "name": i.get("shortName") or t, "price": i.get("currentPrice") or i.get("regularMarketPrice"),
             "shares": sh, "flt": i.get("floatShares"), "ins": i.get("heldPercentInsiders"),
             "sf": None if sf is None else sf * 100, "dtc": i.get("shortRatio"), "ss": ss, "ssp": i.get("sharesShortPriorMonth"),
-            "ssd": dt.datetime.utcfromtimestamp(ssd).date().isoformat() if ssd else None,
+            "ssd": dt.datetime.fromtimestamp(ssd, dt.timezone.utc).date().isoformat() if ssd else None,
             "siso": (ss / sh * 100) if ss and sh else None, "avgvol": i.get("averageVolume"),
             "avgvol10": i.get("averageVolume10days") or i.get("averageDailyVolume10Day"),
             "bid": i.get("bid"), "ask": i.get("ask"), "runway": runway,
@@ -276,31 +276,33 @@ def recent_split(t):
 
 
 def data_checks(x, f, split):
-    """Sanity checks on Yahoo data. Returns (set of unreliable groups, warning messages)."""
-    bad, notes = set(), []
+    """Sanity checks on Yahoo data. Returns (unreliable groups, messages, fixed values)."""
+    bad, notes, fix = set(), [], {}
     flt, sh, ss = x["flt"], x["shares"], x["ss"]
     av = x.get("avgvol10") or x["avgvol"]
     if flt and av and av / flt > 1.0:
         bad.add("float")
-        notes.append(f"Average daily volume is {av / flt:.1f}x the float, so the float looks out of date")
+        notes.append(f"Data check: Average daily volume is {av / flt:.1f}x the float, so the float looks out of date")
     if flt and sh and flt > sh * 1.05:
         bad.add("float")
-        notes.append("Float is larger than shares outstanding")
+        notes.append("Data check: Float is larger than shares outstanding")
     if ss and flt and ss > flt:
         bad.update({"float", "si"})
-        notes.append("Shares short are more than the float")
-    if x["sf"] is not None and x["sf"] > 60:
-        bad.add("si")
-        notes.append(f"A short float of {x['sf']:.0f}% is not plausible")
-    if ss and flt and x["sf"] is not None and abs(ss / flt * 100 - x["sf"]) > 10:
-        bad.add("si")
-        notes.append("Short float does not match shares short divided by float")
+        notes.append("Data check: Shares short are more than the float")
     if split:
         bad.update({"float", "si"})
-        notes.append(f"{split}: share counts changed, so short and float data are likely out of date")
+        notes.append(f"Data check: {split}: share counts changed, so short and float data are likely out of date")
+    sf = x["sf"]
+    if ss and flt and sf is not None and "float" not in bad and abs(ss / flt * 100 - sf) > 10:
+        fix["sf"] = ss / flt * 100
+        notes.append(f"Data note: Short float recalculated as shares short divided by the current float ({fix['sf']:.1f}%). Yahoo showed {sf:.1f}%")
+        sf = fix["sf"]
+    if sf is not None and sf > 60:
+        bad.add("si")
+        notes.append(f"Data check: A short float of {sf:.0f}% is not plausible")
     if x["dtc"] is not None and ss and x["avgvol"] and abs(x["dtc"] - ss / x["avgvol"]) > max(1.0, 0.5 * x["dtc"]):
-        notes.append("Days to cover does not match shares short divided by volume")
-    return bad, ["Data check: " + n for n in notes]
+        notes.append("Data note: Days to cover does not match shares short divided by volume")
+    return bad, notes, fix
 
 
 def peer_rank(v, peers):
@@ -348,19 +350,22 @@ def daily_features(b, iw):
 def intraday(ib):
     if not ib or not ib["c"]:
         return None
-    idx = [i for i, t in enumerate(ib["t"]) if t == ib["t"][-1]]
-    vv = sum(ib["v"][i] for i in idx)
-    vwap = sum(((ib["h"][i] + ib["l"][i] + ib["c"][i]) / 3) * ib["v"][i] for i in idx) / vv if vv else None
+    vwap = None
+    for d in sorted(set(ib["t"]), reverse=True):      # latest session with trading (pre-market bars are often empty)
+        idx = [i for i, t in enumerate(ib["t"]) if t == d]
+        vv = sum(ib["v"][i] for i in idx)
+        if vv > 0:
+            vwap = sum(((ib["h"][i] + ib["l"][i] + ib["c"][i]) / 3) * ib["v"][i] for i in idx) / vv
+            break
     return {"vwap": vwap, "last": ib["c"][-1]}
 
 
-def hist_change(fh, sym, k):             # k 0 = fee, 1 = availability: (current, change vs about 10 runs ago)
-    vals = [fh[r][sym][k] for r in sorted(fh) if sym in fh[r] and fh[r][sym][k] is not None]
-    if not vals:
-        return None, None
-    if len(vals) < 2 or vals[max(0, len(vals) - 11)] == 0:
-        return vals[-1], None
-    return vals[-1], vals[-1] / vals[max(0, len(vals) - 11)] - 1
+def hist_trend(fh, run, sym, k, cur):     # k 0 = fee, 1 = availability: change versus about 10 saved runs ago
+    vals = [fh[r][sym][k] for r in sorted(fh) if r != run and sym in fh[r] and fh[r][sym][k] is not None]
+    if cur is None or not vals:
+        return None
+    base = vals[max(0, len(vals) - 10)]
+    return None if base == 0 else cur / base - 1
 
 
 def si_info(symh, x):
@@ -602,21 +607,35 @@ UNREL_FLOAT = {"Free float", "Shares available to borrow", "Float turnover"}
 RANK = {"Qualified entry": 0, "Watchlist": 1, "Wait": 2, "Data check failed": 3, "Reject": 4}
 
 
+def recently_ran(minutes=120):
+    """True when a scheduled run finds data that is already fresh (the backup schedule fired after the main one)."""
+    if os.environ.get("GITHUB_EVENT_NAME") != "schedule":
+        return False
+    try:
+        a = json.load(open(f"{DOCS}/data.json"))["asof"]
+        t = dt.datetime.strptime(a, "%Y-%m-%d %H:%M UTC").replace(tzinfo=dt.timezone.utc)
+        return (dt.datetime.now(dt.timezone.utc) - t).total_seconds() < minutes * 60
+    except Exception:
+        return False
+
+
 def main():
-    now = dt.datetime.utcnow()
+    if recently_ran():
+        print("Skipped: the data is already less than 2 hours old")
+        return
+    now = dt.datetime.now(dt.timezone.utc)
     run = now.strftime("%Y-%m-%dT%H:%MZ")
     session = "Pre-market" if now.hour < 14 else "After-hours" if now.hour >= 20 else "Regular hours"
     fees, avail = ib_fees()
+    print("IBKR rows with a borrow fee:", len(fees), "(0 means the download or parsing failed)")
     fh = load(FEES_H, {})
     if not fh:                                            # carry over the older daily fee history if present
         for d, m in load(OLD_H, {}).items():
             fh[d + "T00:00Z"] = {s: [f, None] for s, f in m.items()}
-    fh[run] = {s: [f, avail.get(s)] for s, f in sorted(fees.items(), key=lambda kv: -kv[1])[:1500] if f >= MIN_FEE}
-    for r in sorted(fh)[:-KEEP_RUNS]:
-        del fh[r]
     sh = load(SYM_H, {})
     mkt, iw = market_context()
     ciks = sec_ciks()
+    print("SEC tickers loaded:", len(ciks), "(0 means the SEC request was blocked or failed)")
     svr = finra_short_volume()
 
     try:
@@ -624,6 +643,10 @@ def main():
     except Exception as e:
         print("TradingView failed, using IBKR list:", e)
         uni = {s: {"rv": None} for s, f in fees.items() if f >= MIN_FEE}
+    keep = set(uni) | {s for s, f in fees.items() if f >= 20}      # the scan universe plus any heavily borrowed symbol
+    fh[run] = {s: [fees[s], avail.get(s)] for s in keep if s in fees}
+    for r in sorted(fh)[:-KEEP_RUNS]:
+        del fh[r]
     order = sorted(uni, key=lambda s: (-(fees.get(s, 0) >= MIN_FEE), -fees.get(s, 0), -(uni[s]["rv"] or 0)))[:MAX_CHECK]
 
     infos = []
@@ -642,17 +665,23 @@ def main():
              and not ((x.get("avgvol10") or x["avgvol"] or 0) / x["flt"] > 1.0 or (x["shares"] and x["flt"] > x["shares"] * 1.05))]
 
     out, counts, today = [], {k: 0 for k in RANK}, dt.date.today()
+    cov, deep_n, why_counts = {k: 0 for k in ("borrow fee", "shares available", "short sale volume", "earnings date", "offerings", "news", "options")}, 0, {}
     for x in infos:
         s = x["t"]
         try:
             f = daily_features(daily[s], iw) if s in daily else None
             if not f:
                 continue
-            bad, notes = data_checks(x, f, recent_split(s))
+            bad, notes, fix = data_checks(x, f, recent_split(s))
             if (today - dt.date.fromisoformat(daily[s]["t"][-1])).days > 6:
                 bad.add("price")
                 notes.append("Data check: Price history is out of date")
+            for n in notes:
+                k = re.sub(r"\d+(\.\d+)?", "#", n)
+                why_counts[k] = why_counts.get(k, 0) + 1
             x2 = dict(x)
+            if "sf" in fix:
+                x2["sf"] = fix["sf"]
             if "float" in bad:
                 x2["flt"] = None
             if "si" in bad:
@@ -660,15 +689,20 @@ def main():
             it = intraday(intr.get(s))
             price = it["last"] if it else f["p"]
             symh = sh.setdefault(s, {})
-            fee, fee_ch = hist_change(fh, s, 0)
-            av, av_ch = hist_change(fh, s, 1)
+            fee, av = fees.get(s), avail.get(s)
+            fee_ch, av_ch = hist_trend(fh, run, s, 0, fee), hist_trend(fh, run, s, 1, av)
             si = si_info(symh, x2)
             rs_ = svr.get(s)
             V, vcov, l1, avp = stage1(x2, f, fee, fee_ch, av, av_ch, si, peers, (rs_[0], mean(rs_)) if rs_ else None)
             V = V or 0
             news = opt = off = None
-            if V >= 45 and not bad:
+            deep = V >= 45 and not bad
+            if deep:
+                deep_n += 1
                 news, opt, off = news_flags(s), options_stats(s), edgar_offerings(ciks.get(s))
+                cov["offerings"] += off is not None
+                cov["news"] += news is not None
+                cov["options"] += opt is not None
             iv_up = None
             if opt and opt["iv"]:
                 ivh = symh.setdefault("iv", {})
@@ -679,9 +713,17 @@ def main():
             C, neg, severe, l2 = stage2(x2, news, mkt, f, off)
             E, ecov, l3 = stage3(x2, f, it, price, opt, iv_up)
             E = E or 0
+            if not deep:
+                for ln in l2 + l3:
+                    if ln[2] == -1 and ln[0] in ("Options activity", "Positive headlines (unverified)", "Share offerings (90 days)"):
+                        ln[1] = "Not checked"
             pl = plan(f, price, x2["dtc"])
             Q, dec, flags, why = stage4(x2, f, pl, severe, mkt, V, E, C, bad)
             counts[dec] += 1
+            cov["borrow fee"] += fee is not None
+            cov["shares available"] += av is not None
+            cov["short sale volume"] += bool(rs_)
+            cov["earnings date"] += x["earn"] is not None
             for ln in l1 + l3:
                 if ln[2] == -1 and ((ln[0] in UNREL_SI and "si" in bad) or (ln[0] in UNREL_FLOAT and "float" in bad)):
                     ln[1] = "Unreliable"
@@ -697,12 +739,16 @@ def main():
         except Exception as e:
             print("skipped", s, e)
     out.sort(key=lambda r: (RANK[r["decision"]], -r["score"]))
-    out = [r for r in out if RANK[r["decision"]] <= 2] + [r for r in out if RANK[r["decision"]] > 2][:300]
+    out = [r for r in out if RANK[r["decision"]] <= 2] + [r for r in out if RANK[r["decision"]] > 2][:60]
     save(FEES_H, fh)
     save(SYM_H, sh)
     save(f"{DOCS}/data.json", {"asof": now.strftime("%Y-%m-%d %H:%M UTC"), "session": session,
                                "market": mkt, "counts": counts, "stocks": out})
     print("saved", len(out), counts)
+    n_rated = sum(counts.values())
+    print(f"Values found, out of {n_rated} rated stocks:", {k: v for k, v in cov.items() if k not in ("offerings", "news", "options")})
+    print(f"Values found, out of {deep_n} stocks checked in depth:", {k: cov[k] for k in ("offerings", "news", "options")})
+    print("Data check reasons:", dict(sorted(why_counts.items(), key=lambda kv: -kv[1])))
 
 
 if __name__ == "__main__":
