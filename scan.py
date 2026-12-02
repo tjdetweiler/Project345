@@ -739,7 +739,7 @@ def main():
         except Exception as e:
             print("skipped", s, e)
     out.sort(key=lambda r: (RANK[r["decision"]], -r["score"]))
-    out = [r for r in out if RANK[r["decision"]] <= 2] + [r for r in out if RANK[r["decision"]] > 2][:60]
+    out = [r for r in out if RANK[r["decision"]] <= 2] + [r for r in out if RANK[r["decision"]] > 2][:300]
     save(FEES_H, fh)
     save(SYM_H, sh)
     save(f"{DOCS}/data.json", {"asof": now.strftime("%Y-%m-%d %H:%M UTC"), "session": session,
