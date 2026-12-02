@@ -1,8 +1,10 @@
 name: daily-scan
 on:
   schedule:
-    - cron: "30 11 * * 1-5"   # before the US market opens (about 6:30-7:30 AM Eastern)
-    - cron: "30 21 * * 1-5"   # after the US market closes (about 4:30-5:30 PM Eastern)
+    - cron: "17 11 * * 1-5"   # before the US market opens (about 6:17-7:17 AM Eastern)
+    - cron: "47 11 * * 1-5"   # backup for the run above: skipped if the data is already fresh
+    - cron: "17 21 * * 1-5"   # after the US market closes (about 4:17-5:17 PM Eastern)
+    - cron: "47 21 * * 1-5"   # backup for the run above: skipped if the data is already fresh
   workflow_dispatch:
 permissions:
   contents: write
