@@ -9,7 +9,7 @@ import yfinance as yf
 CONTACT = os.environ.get("SEC_CONTACT") or "your-email@example.com"   # set the SEC_CONTACT secret on GitHub (see README)
 UA = {"User-Agent": f"Squeeze screener {CONTACT}"}
 MIN_PRICE, MAX_PRICE, MIN_AVG_VOL = 0.1, 10.0, 200_000
-MIN_FEE, MAX_CHECK, PRE_SF, KEEP_RUNS = 1.0, 700, 15.0, 60
+MIN_FEE, MAX_CHECK, PRE_SF, KEEP_RUNS = 1.0, 1500, 15.0, 60
 DOCS = "docs"
 FEES_H, SYM_H, OLD_H = f"{DOCS}/history/fees.json", f"{DOCS}/history/symbols.json", f"{DOCS}/history.json"
 OFFERINGS = {"S-1", "S-1/A", "S-3", "S-3ASR", "424B2", "424B3", "424B4", "424B5"}
