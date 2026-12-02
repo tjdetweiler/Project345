@@ -44,7 +44,9 @@ details p{font-size:13.5px;margin:6px 0}
 <h1>Short Squeeze Screener</h1>
 <div class="sub">Selected stocks by default. Use the filters to see the rest.<br><span id="sched"></span></div>
 <button class="pri" id="rf" style="width:100%">Refresh</button>
+<div class="acts"><a class="btn" href="journal.html">Trade journal</a></div>
 <div class="mut" id="st" style="margin-top:6px"></div>
+<details class="card" id="track"><summary style="font-weight:600;cursor:pointer">Screener track record</summary><div id="trackbody" class="mut" style="margin-top:8px">Loading…</div></details>
 <div class="row" style="margin:8px 0">
 <div><label>Decision</label><select id="fd"><option value="selected">Qualified entry and watchlist</option><option>Qualified entry</option><option>Watchlist</option><option>Wait</option><option>Reject</option><option>Data check failed</option><option value="all">All</option></select></div>
 <div><label>Progress</label><select id="fp"><option value="all">All</option><option>Developing</option><option>Active</option><option>Weakening</option><option>Exhaustion risk</option></select></div>
@@ -85,6 +87,8 @@ details p{font-size:13.5px;margin:6px 0}
 <p><strong>Data checks</strong><br><strong>What:</strong> Yahoo’s float and short data can lag behind splits and share changes.<br><strong>Fails when:</strong> Average daily volume is larger than the float, short float is above 60%, float is larger than shares outstanding, shares short exceed the float, or there was a split in the last 120 days.<br><strong>Result:</strong> The affected values show “Unreliable”, and the reason is listed under Warnings.<br><strong>Recalculated:</strong> If Yahoo’s short float disagrees with shares short divided by the current float, the page uses the recalculated value and says so under Warnings.<br><strong>Not checked:</strong> Options, headlines and share offerings are only looked up for stocks that pass the earlier stages.</p>
 <p><strong>Progress</strong><br><strong>Developing:</strong> The setup exists, and buying is early.<br><strong>Active:</strong> Volume and price are pushing up.<br><strong>Weakening:</strong> Price lost its support.<br><strong>Exhaustion risk:</strong> Overextended, or showing signs of a reversal.</p>
 <p><strong>Sections</strong><br><strong>Open or close:</strong> Tap Squeeze setup, Entry confirmation or Catalyst and market.<br><strong>Summary when closed:</strong> Strong (70% or more of checks pass), Mixed (40–69%) or Weak (under 40%).</p>
+<p><strong>Model estimate</strong><br><strong>What:</strong> A statistical model learns from past scans which setups were followed by a +25% or +50% rise within 10 trading days.<br><strong>Status:</strong> It stays in learning mode until it has 500 labeled examples, at least 25 squeezes, and beats chance on the newest data.<br><strong>Note:</strong> Squeezes are rare, so the chances are small numbers. Treat them as a ranking aid, not a promise.</p>
+<p><strong>Track record</strong><br><strong>What:</strong> How past scans actually turned out, grouped by score.<br><strong>Good:</strong> Higher score groups show higher squeeze rates.<br><strong>Bad:</strong> All groups look alike, which means the score isn’t helping yet.</p>
 <p class="lh">Trade plan</p>
 <p><strong>Take profit:</strong> The nearer of 2 times your risk and the next resistance above.<br><strong>Stretch target:</strong> 3.5 times your risk, or the 60-day high.<br><strong>Stop loss:</strong> Below the recent swing low, at most 25% under the price.<br><strong>Reward to risk:</strong> Take-profit distance divided by stop distance.<br><strong>Sell by:</strong> Trading days equal to days to cover, between 2 and 10.<br><strong>Position size:</strong> Shares that risk 1% of $10,000 if the stop is hit. Scale it to your own account.</p>
 <p class="lh">Squeeze setup</p>
@@ -156,6 +160,16 @@ function summ(lines){var g=0,n=0,u=0;lines.forEach(function(l){if(l[2]===1)g++;e
  var w=k===0?"No data":t>=.7?"Strong":t>=.4?"Mixed":"Weak";
  return'<span class="'+(k===0?"mut":t>=.7?"g":t>=.4?"y":"r")+'">'+w+'</span> <span class="mut">· '+g+" of "+lines.length+" pass"+(u?" · "+u+" unknown":"")+"</span>"}
 function sect(title,lines){return'<details class="dsec"><summary><strong>'+title+":</strong> "+summ(lines)+'</summary><div class="chips">'+lines.map(chip).join("")+"</div></details>"}
+function estHtml(r){var m=D.model,e=r.est;
+ if(!e)return"Not available yet. It needs logged scans and their outcomes first.";
+ var st=m&&m.ready?"<strong class=\"g\">Ready:</strong> Checked on recent data":"<strong class=\"y\">Learning mode:</strong> Not reliable yet ("+(m?m.n:0)+" of 500 labeled examples)";
+ return(e.p25!=null?"<strong>Chance of +25% within 10 trading days:</strong> "+(e.p25*100).toFixed(1)+"%<br>":"")+(e.p50!=null?"<strong>Chance of +50% within 10 trading days:</strong> "+(e.p50*100).toFixed(1)+"%<br>":"")+"<strong>Status:</strong> "+st}
+function pct(x){return x==null?"?":(x*100).toFixed(1)+"%"}
+function trackHtml(p){if(!p||!p.labeled)return"<strong>Status:</strong> No outcomes yet. Each scan is logged, and its results are filled in 10 trading days later.";
+ var h="<strong>Labeled examples:</strong> "+p.labeled+"<br><strong>All stocks:</strong> +25% squeeze rate "+pct(p.all.sq25)+", +50% squeeze rate "+pct(p.all.sq50)+", average 5-day return "+pct(p.all.ret5)+"<br><strong>By score:</strong>";
+ Object.keys(p.by_score||{}).forEach(function(k){var b=p.by_score[k];if(b.n)h+="<br>"+esc(k)+": "+b.n+" stocks, +25%: "+pct(b.sq25)+", +50%: "+pct(b.sq50)+", 5-day return: "+pct(b.ret5)});
+ var v=p.model&&p.model.val&&p.model.val.sq25;
+ return h+(v?"<br><strong>Model check (newest 20% of data):</strong> AUC "+v.auc+" (0.5 is chance), top 10% hit rate "+pct(v.top10)+" versus "+pct(v.base)+" overall":"")+"<br><strong>Updated:</strong> "+esc(p.asof)}
 function brs(a){return a.map(esc).join("<br>")}
 function card(r){
  var p=r.plan,sell=addTD(new Date(),p.hold_days),sc=r.scores,pc=r.progress==="Active"?"g":r.progress==="Developing"?"y":"r",
@@ -167,7 +181,7 @@ function card(r){
  (r.warnings&&r.warnings.length?'<div class="r" style="margin-top:6px;font-size:13px"><strong>Warnings:</strong><br>'+brs(r.warnings)+"</div>":"")+
  (r.why&&r.why.length&&r.decision!=="Qualified entry"?'<div class="sec"><b>'+wl+'</b>'+brs(r.why)+"</div>":"")+
  '<div class="sec"><b>Trade plan:</b><strong>Entry:</strong> '+px(p.entry)+'<br><strong>Take profit:</strong> <span class="g">'+px(p.t1)+' ('+sg(p.t1_pct)+')</span><br><strong>Stretch target:</strong> '+px(p.t2)+' ('+sg(p.t2_pct)+')<br><strong>Stop loss:</strong> <span class="r">'+px(p.stop)+' ('+sg(p.stop_pct)+')</span><br><strong>Reward to risk:</strong> '+p.rr.toFixed(1)+' to 1<br><strong>Sell by:</strong> '+sell.toDateString().slice(0,10)+' ('+p.hold_days+' trading days, from days to cover)'+(p.size_per_10k?'<br><strong>Position size:</strong> About '+p.size_per_10k+' shares per $10,000 of capital at 1% risk':"")+'</div>'+
- sect("Squeeze setup",r.setup)+sect("Entry confirmation",r.confirm)+sect("Catalyst and market",r.context)+
+ '<div class="sec"><b>Model estimate:</b>'+estHtml(r)+'</div>'+sect("Squeeze setup",r.setup)+sect("Entry confirmation",r.confirm)+sect("Catalyst and market",r.context)+
  '<div class="chips" style="margin-top:8px"><span class="chip">Vulnerability: '+sc.vulnerability+'</span><span class="chip">Catalyst: '+sc.catalyst+'</span><span class="chip">Confirmation: '+sc.confirmation+'</span><span class="chip">Entry quality: '+sc.entry+'</span></div>'+
  '<label class="sw"><input type="checkbox" data-t="'+esc(r.t)+'"'+(held(r.t)?" checked":"")+'> I bought this</label></div>'}
 
@@ -217,6 +231,7 @@ function rh(){var o="";$("holdsw").classList.toggle("hide",!S.h.length);
  Array.prototype.forEach.call($("holds").querySelectorAll("[data-c]"),function(b){b.onchange=function(){S.h[+b.getAttribute("data-c")].cp=+b.value||0;sv();rh()}});
  bn()}
 
+async function loadTrack(){try{var r=await fetch("performance.json?"+Date.now(),{cache:"no-store"});$("trackbody").innerHTML=r.ok?trackHtml(await r.json()):trackHtml(null)}catch(e){$("trackbody").innerHTML=trackHtml(null)}}
 async function load(){$("st").textContent="Loading…";
  try{var r=await fetch("data.json?"+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;D=await r.json();PG=0;
   var c=D.counts||{},m=D.market;
@@ -229,7 +244,7 @@ $("fd").onchange=function(){FD=$("fd").value;PG=0;render()};$("fp").onchange=fun
 $("pp").onclick=function(){PG--;render();$("cnt").scrollIntoView()};$("pn").onclick=function(){PG++;render();$("cnt").scrollIntoView()};
 $("rf").onclick=load;
 if(window.matchMedia&&window.matchMedia("(min-width:900px)").matches)$("help").open=true;
-sched();rh();load();
+sched();rh();load();loadTrack();
 })();
 </script>
 </body>
