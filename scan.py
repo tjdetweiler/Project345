@@ -1,10 +1,12 @@
 """Short squeeze screener: five stages -> docs/data.json, history kept in docs/history/.
 Stage 1 vulnerability, Stage 2 catalyst and market, Stage 3 entry confirmation,
 Stage 4 entry quality and decision, Stage 5 squeeze progress.
-Sources: TradingView, Yahoo Finance, Interactive Brokers (borrow fee, availability), FINRA, SEC EDGAR."""
+Sources: TradingView (scanner API), Yahoo Finance, Interactive Brokers (borrow fee, availability), FINRA, SEC EDGAR."""
 import datetime as dt, ftplib, io, json, os, re, time
 import requests
 import yfinance as yf
+
+import learn
 
 CONTACT = os.environ.get("SEC_CONTACT") or "your-email@example.com"   # set the SEC_CONTACT secret on GitHub (see README)
 UA = {"User-Agent": f"Squeeze screener {CONTACT}"}
@@ -115,17 +117,22 @@ def ib_fees():
 
 
 def tv_universe():
-    from tradingview_screener import Query, Column
-    n, df = (Query().select("name", "close", "relative_volume_10d_calc", "average_volume_30d_calc")
-             .where(Column("close").between(MIN_PRICE, MAX_PRICE), Column("average_volume_30d_calc") > MIN_AVG_VOL,
-                    Column("exchange").isin(["NASDAQ", "NYSE", "AMEX"]))
-             .limit(3000).get_scanner_data())
+    """US stocks in the price range with decent volume, straight from TradingView's scanner (no extra package needed)."""
+    body = {"markets": ["america"], "symbols": {"query": {"types": []}, "tickers": []}, "options": {"lang": "en"},
+            "columns": ["name", "close", "relative_volume_10d_calc", "average_volume_30d_calc"],
+            "filter": [{"left": "close", "operation": "in_range", "right": [MIN_PRICE, MAX_PRICE]},
+                       {"left": "average_volume_30d_calc", "operation": "greater", "right": MIN_AVG_VOL},
+                       {"left": "exchange", "operation": "in_range", "right": ["NASDAQ", "NYSE", "AMEX"]}],
+            "sort": {"sortBy": "average_volume_30d_calc", "sortOrder": "desc"}, "range": [0, 3000]}
+    r = requests.post("https://scanner.tradingview.com/america/scan", json=body, timeout=60,
+                      headers={"User-Agent": "Mozilla/5.0", "Content-Type": "application/json"})
+    r.raise_for_status()
     uni = {}
-    for _, r in df.iterrows():
-        s = str(r["name"])
+    for row in r.json().get("data", []):
+        d = row["d"]
+        s = str(d[0])
         if s.isalpha():
-            rv = r.get("relative_volume_10d_calc")
-            uni[s] = {"rv": float(rv) if rv == rv else None}
+            uni[s] = {"rv": float(d[2]) if d[2] is not None else None}
     if not uni:
         raise RuntimeError("empty TradingView result")
     print("TradingView universe", len(uni))
@@ -633,6 +640,7 @@ def main():
         for d, m in load(OLD_H, {}).items():
             fh[d + "T00:00Z"] = {s: [f, None] for s, f in m.items()}
     sh = load(SYM_H, {})
+    model = learn.load_model()            # trained weights from the private data repo (None until it exists)
     mkt, iw = market_context()
     ciks = sec_ciks()
     print("SEC tickers loaded:", len(ciks), "(0 means the SEC request was blocked or failed)")
@@ -664,7 +672,7 @@ def main():
     peers = [x["flt"] for x in infos if x["flt"]
              and not ((x.get("avgvol10") or x["avgvol"] or 0) / x["flt"] > 1.0 or (x["shares"] and x["flt"] > x["shares"] * 1.05))]
 
-    out, counts, today = [], {k: 0 for k in RANK}, dt.date.today()
+    out, counts, today, logrows = [], {k: 0 for k in RANK}, dt.date.today(), []
     cov, deep_n, why_counts = {k: 0 for k in ("borrow fee", "shares available", "short sale volume", "earnings date", "offerings", "news", "options")}, 0, {}
     for x in infos:
         s = x["t"]
@@ -720,6 +728,21 @@ def main():
             pl = plan(f, price, x2["dtc"])
             Q, dec, flags, why = stage4(x2, f, pl, severe, mkt, V, E, C, bad)
             counts[dec] += 1
+            score_total = round(.4 * V + .15 * C + .3 * E + .15 * Q)
+            fl_ = x2["flt"]
+            feat = {"sf": x2["sf"], "dtc": x2["dtc"], "siso": x2["siso"], "si_trend": {"Up": 1, "Down": -1, "Flat": 0}.get(si["trend"]),
+                    "fee": fee, "fee_ch": fee_ch, "avail_pct": (av / fl_) if av is not None and fl_ else None,
+                    "flt_m": fl_ / 1e6 if fl_ else None, "sv": rs_[0] if rs_ else None, "shortloss": f["shortloss"], "rvol": f["rvol"],
+                    "ft": (f["vol"] / fl_) if fl_ else None, "dvx": f["dvx"], "brk": 2 if f["hold"] else 1 if f["broke"] else 0,
+                    "vwap": None if not it or it["vwap"] is None else float(price >= it["vwap"]),
+                    "ma": 1.0 if f["sma50"] and f["p"] > f["sma20"] and f["p"] > f["sma50"] else .5 if f["p"] > f["sma20"] else 0.0,
+                    "mom": {"Accelerating": 1, "Steady": 0, "Fading": -1}[f["mom"]], "persist": f["persist"], "rs": f["rs"],
+                    "ext": f["ext"], "ret5": f["roc5"], "earn": x2["earn"], "off": off, "runway": x2["runway"],
+                    "mkt": None if mkt is None else float(mkt["ok"]), "price": price, "dollarvol_m": f["dollarvol"] / 1e6}
+            feat = {k: (round(v, 4) if isinstance(v, float) else v) for k, v in feat.items()}
+            est = learn.predict_all(model, feat)
+            logrows.append({"t": s, "price": round(price, 4), "decision": dec, "score": score_total, "feat": feat,
+                            "plan": {"entry": pl["entry"], "t1": pl["t1"], "stop": pl["stop"], "rr": pl["rr"]}})
             cov["borrow fee"] += fee is not None
             cov["shares available"] += av is not None
             cov["short sale volume"] += bool(rs_)
@@ -732,7 +755,7 @@ def main():
             symh["run"] = {k: hr[k] for k in sorted(hr)[-KEEP_RUNS:]}
             out.append({"t": s, "name": x["name"], "price": round(price, 4), "decision": dec, "why": why,
                         "progress": stage5(f, it, price, fee_ch),
-                        "score": round(.4 * V + .15 * C + .3 * E + .15 * Q),
+                        "score": score_total, "est": est,
                         "scores": {"vulnerability": V, "catalyst": C, "confirmation": E, "entry": Q},
                         "coverage": {"vulnerability": vcov, "confirmation": ecov}, "plan": pl, "setup": l1, "confirm": l3, "context": l2,
                         "warnings": notes + neg + flags})
@@ -742,8 +765,14 @@ def main():
     out = [r for r in out if RANK[r["decision"]] <= 2] + [r for r in out if RANK[r["decision"]] > 2][:300]
     save(FEES_H, fh)
     save(SYM_H, sh)
+    try:
+        print("Logged for learning:", learn.log_run(run, session, logrows), len(logrows), "rows")
+    except Exception as e:
+        print("Logging failed:", e)
     save(f"{DOCS}/data.json", {"asof": now.strftime("%Y-%m-%d %H:%M UTC"), "session": session,
-                               "market": mkt, "counts": counts, "stocks": out})
+                               "market": mkt, "counts": counts,
+                               "model": None if not model else {k: model.get(k) for k in ("ready", "n", "pos", "trained")},
+                               "stocks": out})
     print("saved", len(out), counts)
     n_rated = sum(counts.values())
     print(f"Values found, out of {n_rated} rated stocks:", {k: v for k, v in cov.items() if k not in ("offerings", "news", "options")})
