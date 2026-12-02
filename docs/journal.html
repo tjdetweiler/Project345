@@ -18,7 +18,12 @@ button,.btn{font:inherit;border:1px solid var(--bd);background:var(--card);color
 label{font-size:12px;color:var(--mut);display:block;margin-bottom:4px}
 input,select,textarea{width:100%;min-width:0;max-width:100%;font:inherit;padding:9px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx)}
 input,select{height:44px}
-.fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;margin-top:10px}.fgrid>div{min-width:0}.fgrid .full{grid-column:1/-1}
+.stack>div,.stack>.pair{margin-top:10px}.stack>div:first-child{margin-top:0}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}.pair>div{min-width:0;margin-top:0!important}
+@media (max-width:359px){.pair{grid-template-columns:1fr}}
+input[type=date],input[type=time]{display:block;width:100%;min-width:0;max-width:100%}
+label{line-height:1.25;min-height:15px}
+.steps p{margin:6px 0}
 .tk{font-weight:700;font-size:17px}.badge{font-size:13px;padding:2px 9px;border-radius:99px;border:1px solid currentColor;white-space:nowrap;font-weight:600}
 .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .g{color:var(--g)}.y{color:var(--y)}.r{color:var(--r)}.mut{color:var(--mut);font-size:12.5px}
@@ -31,19 +36,23 @@ input,select{height:44px}
 <h1>Trade Journal</h1>
 <div class="sub">Log your trades from the screener, and see whether its scores predicted your results.<br><a href="index.html">Back to the screener</a></div>
 
+<details class="card steps" open><summary style="font-weight:600;cursor:pointer">How this page works</summary>
+<p><strong>1. Add a trade:</strong> When you buy, enter the ticker, buy price and stop loss. If the stock is in today’s scan, its score and decision are filled in for you.</p>
+<p><strong>2. Close the trade:</strong> When you sell, open the trade below, enter the sell price and tap Close trade.</p>
+<p><strong>3. Sync to your private repo (set up once):</strong> Open “Private repo sync” below and enter your data repo and a token. After that, every change is saved to <strong>trades.json</strong> in the private repo automatically. Without sync, trades stay only in this browser.</p>
+<p><strong>4. What the model does with it:</strong> The weekly job reads trades.json and writes your realized results by score into the private repo’s report.json. The Predictability box on this page shows the same numbers right away.</p>
+</details>
+
 <div class="card"><h2 style="margin-top:0">Add a trade</h2>
-<div class="fgrid">
-<div class="full"><label>Ticker</label><input id="t" autocapitalize="characters" placeholder="For example OCGN"></div>
-<div class="full mut" id="snap"></div>
+<div class="stack">
+<div><label>Ticker</label><input id="t" autocapitalize="characters" placeholder="For example OCGN"></div>
+<div class="mut" id="snap"></div>
 <div><label>Buy date</label><input id="bd" type="date"></div>
-<div><label>Buy price $</label><input id="bp" type="number" step="0.001" inputmode="decimal"></div>
-<div><label>Shares</label><input id="q" type="number" inputmode="numeric"></div>
-<div><label>Stop loss $</label><input id="sp" type="number" step="0.001" inputmode="decimal"></div>
-<div><label>Sell price $ (empty if still open)</label><input id="sl" type="number" step="0.001" inputmode="decimal"></div>
-<div><label>Sell date</label><input id="sd" type="date"></div>
-<div><label>Screener score at entry (0–100)</label><input id="sc" type="number" inputmode="numeric"></div>
-<div><label>Decision at entry</label><select id="dc"><option value="">Unknown</option><option>Qualified entry</option><option>Watchlist</option><option>Wait</option><option>Reject</option><option>Data check failed</option></select></div>
-<div class="full"><label>Notes (optional)</label><input id="nt"></div>
+<div class="pair"><div><label>Buy price $</label><input id="bp" type="number" step="0.001" inputmode="decimal"></div><div><label>Shares</label><input id="q" type="number" inputmode="numeric"></div></div>
+<div class="pair"><div><label>Stop loss $</label><input id="sp" type="number" step="0.001" inputmode="decimal"></div><div><label>Sell price $ (empty if open)</label><input id="sl" type="number" step="0.001" inputmode="decimal"></div></div>
+<div><label>Sell date (used only if you entered a sell price)</label><input id="sd" type="date"></div>
+<div class="pair"><div><label>Screener score (0–100)</label><input id="sc" type="number" inputmode="numeric"></div><div><label>Decision at entry</label><select id="dc"><option value="">Unknown</option><option>Qualified entry</option><option>Watchlist</option><option>Wait</option><option>Reject</option><option>Data check failed</option></select></div></div>
+<div><label>Notes (optional)</label><input id="nt"></div>
 </div>
 <div class="acts"><button class="pri" id="add">Add trade</button></div>
 <div class="mut" id="msg" style="margin-top:6px"></div></div>
@@ -52,11 +61,26 @@ input,select{height:44px}
 <h2>Your trades</h2>
 <div id="list"></div>
 
-<details class="card"><summary style="font-weight:600;cursor:pointer">Export or import</summary>
-<div class="mut" style="margin:8px 0"><strong>Export:</strong> Copy the text and paste it into a file named trades.json in your private data repo. The weekly job then reports your realized results by score.<br><strong>Import:</strong> Paste an export here to restore your trades on another device.<br><strong>Storage:</strong> Trades are kept only in this browser until you export them.</div>
-<textarea id="io" rows="6"></textarea>
+<details class="card steps"><summary style="font-weight:600;cursor:pointer">Private repo sync (saves trades.json automatically)</summary>
+<div class="mut" style="margin:8px 0">
+<strong>One-time setup:</strong><br>
+1. On GitHub, open Settings, then Developer settings, then Personal access tokens, then Fine-grained tokens.<br>
+2. Choose Generate new token. Set an expiry date.<br>
+3. Under Repository access, choose Only select repositories and pick your private data repo.<br>
+4. Under Permissions, set Contents to Read and write.<br>
+5. Copy the token, then enter it below with your repo name, for example username/squeeze-data.<br>
+<strong>Safety:</strong> The token is kept only in this browser and is sent only to GitHub. Use a separate token from the one in your workflow secrets, so you can revoke it on its own. If you lose the phone, revoke the token.</div>
+<div class="stack">
+<div><label>Private data repo (username/name)</label><input id="cr" autocapitalize="none" placeholder="username/squeeze-data"></div>
+<div><label>Token</label><input id="ct" type="password" autocomplete="off" placeholder="github_pat_..."></div>
+<div><label style="display:flex;gap:8px;align-items:center"><input id="ca" type="checkbox" style="width:22px;height:22px;flex:none"> Save automatically after every change</label></div>
+</div>
+<div class="acts"><button id="cs" class="pri">Save settings and test</button><button id="cl">Load trades from the repo</button><button id="cn">Save now</button></div>
+<div class="mut" id="sync" style="margin-top:6px"></div>
+<details style="margin-top:10px"><summary class="mut" style="cursor:pointer">Manual export or import (backup)</summary>
+<textarea id="io" rows="5" style="margin-top:6px"></textarea>
 <div class="acts"><button id="exp">Show export</button><button id="cp">Copy</button><button id="imp">Import</button></div>
-<div class="mut" id="iomsg" style="margin-top:6px"></div></details>
+<div class="mut" id="iomsg" style="margin-top:6px"></div></details></details>
 
 <div class="warn"><strong>Small samples:</strong> A few trades prove nothing. Wins and losses on a handful of trades are mostly luck.<br>
 <strong>Bias:</strong> You choose which signals to trade, so these results are not a test of the whole screener. The screener’s own track record on the main page uses every scan.<br>
@@ -66,7 +90,31 @@ input,select{height:44px}
 (function(){
 var K="sq_trades_v1",T=[],D={stocks:[]};
 try{var r=localStorage.getItem(K);if(r)T=JSON.parse(r)||[]}catch(e){}
-function sv(){try{localStorage.setItem(K,JSON.stringify(T))}catch(e){}}
+var CK="sq_sync_v1",C={repo:"",token:"",auto:true},timer=null;
+try{C=Object.assign(C,JSON.parse(localStorage.getItem(CK)||"{}"))}catch(e){}
+function sv(){try{localStorage.setItem(K,JSON.stringify(T))}catch(e){}if(C.auto&&C.repo&&C.token){clearTimeout(timer);timer=setTimeout(push,800)}}
+function b64(x){return btoa(unescape(encodeURIComponent(x)))}
+function unb64(x){return decodeURIComponent(escape(atob(String(x).replace(/\s/g,""))))}
+function gh(method,body){return fetch("https://api.github.com/repos/"+C.repo+"/contents/trades.json",{method:method,headers:{"Authorization":"Bearer "+C.token,"Accept":"application/vnd.github+json","Content-Type":"application/json"},body:body?JSON.stringify(body):undefined})}
+function why(st){return st===401?"GitHub rejected the token. Create a new one.":st===403?"The token lacks permission. It needs Contents: Read and write.":st===404?"Repo or file not found. Check the repo name and that the token can access it.":st===409||st===422?"GitHub reported a conflict. Try Save now again.":"GitHub returned error "+st+"."}
+function say(t,bad){$("sync").innerHTML=(bad?'<span class="r">':"")+esc(t)+(bad?"</span>":"")}
+async function push(){if(!C.repo||!C.token){say("Enter the repo and token first.",true);return false}
+ say("Saving to the private repo…");
+ try{var g=await gh("GET"),sha=null;
+  if(g.ok){sha=(await g.json()).sha}else if(g.status!==404){say(why(g.status),true);return false}
+  var body={message:"Update trades from the journal",content:b64(JSON.stringify(T,null,1))};if(sha)body.sha=sha;
+  var p=await gh("PUT",body);
+  if(p.ok){var d=new Date();say("Saved to the private repo at "+pad(d.getHours())+":"+pad(d.getMinutes())+" ("+T.length+(T.length===1?" trade":" trades")+").");return true}
+  say(why(p.status),true);return false}
+ catch(e){say("Could not reach GitHub. Check your connection.",true);return false}}
+async function pull(){if(!C.repo||!C.token){say("Enter the repo and token first.",true);return}
+ say("Loading from the private repo…");
+ try{var g=await gh("GET");if(g.status===404){say("No trades.json in the repo yet. Add a trade, then Save now.");return}
+  if(!g.ok){say(why(g.status),true);return}
+  var a=JSON.parse(unb64((await g.json()).content)),have={},n=0;if(!Array.isArray(a))throw 0;
+  T.forEach(function(t){have[t.id]=1});a.forEach(function(t){if(t&&t.t&&t.bp>0&&!have[t.id]){T.push(t);n++}});
+  try{localStorage.setItem(K,JSON.stringify(T))}catch(e){}render();say("Loaded "+n+" new trades from the private repo.")}
+ catch(e){say("Could not read trades.json from the repo.",true)}}
 function $(i){return document.getElementById(i)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function pad(n){return(n<10?"0":"")+n}
@@ -115,7 +163,7 @@ function render(){stats();
   (cl?"<br><strong>Sold:</strong> "+px(t.sell)+" on "+esc(t.sd||"?")+"<br><strong>Result:</strong> "+pc(rr)+(t.q?" ("+((t.sell-t.bp)*t.q>=0?"+":"-")+"$"+Math.abs((t.sell-t.bp)*t.q).toFixed(2)+")":"")+(rm!=null?"<br><strong>R multiple:</strong> "+rm.toFixed(2):""):"")+
   "<br><strong>Screener at entry:</strong> "+(t.score!=null?"Score "+t.score:"No score")+(t.decision?", "+esc(t.decision):"")+(t.est50!=null?", model chance of +50%: "+(t.est50*100).toFixed(1)+"%":"")+
   (t.note?"<br><strong>Notes:</strong> "+esc(t.note):"")+"</div>"+
-  (cl?"":'<div class="fgrid"><div><label>Sell price $</label><input type="number" step="0.001" inputmode="decimal" data-sp="'+t.id+'"></div><div><label>Sell date</label><input type="date" data-sd="'+t.id+'" value="'+today()+'"></div></div><div class="acts"><button class="pri" data-close="'+t.id+'">Close trade</button><button data-del="'+t.id+'">Delete</button></div>')+
+  (cl?"":'<div class="stack" style="margin-top:8px"><div><label>Sell price $</label><input type="number" step="0.001" inputmode="decimal" data-sp="'+t.id+'"></div><div><label>Sell date</label><input type="date" data-sd="'+t.id+'" value="'+today()+'"></div></div><div class="acts"><button class="pri" data-close="'+t.id+'">Close trade</button><button data-del="'+t.id+'">Delete</button></div>')+
   (cl?'<div class="acts"><button data-del="'+t.id+'">Delete</button></div>':"")+"</div>"});
  $("list").innerHTML=o;
  Array.prototype.forEach.call($("list").querySelectorAll("[data-del]"),function(b){b.onclick=function(){var id=b.getAttribute("data-del");T=T.filter(function(t){return t.id!==id});sv();render()}});
@@ -138,6 +186,15 @@ $("cp").onclick=function(){$("io").value=JSON.stringify(T,null,1);var ok=false;t
  if(!ok&&navigator.clipboard){navigator.clipboard.writeText($("io").value);ok=true}$("iomsg").textContent=ok?"Copied.":"Select the text and copy it by hand."};
 $("imp").onclick=function(){try{var a=JSON.parse($("io").value);if(!Array.isArray(a))throw 0;var have={};T.forEach(function(t){have[t.id]=1});var n=0;
  a.forEach(function(t){if(t&&t.t&&t.bp>0){if(!t.id||have[t.id])t.id=String(Date.now())+Math.floor(Math.random()*100000);have[t.id]=1;T.push(t);n++}});sv();render();$("iomsg").textContent=n+" trades imported."}catch(e){$("iomsg").textContent="That text is not a valid export."}};
+$("cr").value=C.repo;$("ct").value=C.token;$("ca").checked=!!C.auto;
+$("cs").onclick=async function(){C.repo=$("cr").value.trim();C.token=$("ct").value.trim();C.auto=$("ca").checked;
+ try{localStorage.setItem(CK,JSON.stringify(C))}catch(e){}
+ if(!C.repo||!C.token){say("Enter the repo and token first.",true);return}
+ try{var r=await fetch("https://api.github.com/repos/"+C.repo,{headers:{"Authorization":"Bearer "+C.token,"Accept":"application/vnd.github+json"}});
+  if(r.ok){say("Connected to "+C.repo+".");if(T.length)await push()}else say(why(r.status),true)}
+ catch(e){say("Could not reach GitHub. Check your connection.",true)}};
+$("cn").onclick=function(){C.repo=$("cr").value.trim();C.token=$("ct").value.trim();push()};
+$("cl").onclick=function(){C.repo=$("cr").value.trim();C.token=$("ct").value.trim();pull()};
 $("bd").value=today();$("sd").value=today();
 (async function(){try{var r=await fetch("data.json?"+Date.now(),{cache:"no-store"});if(r.ok)D=await r.json()}catch(e){}})();
 render();
