@@ -15,9 +15,15 @@ h1{font-size:19px;margin:6px 0 2px}h2{font-size:15px;margin:14px 0 4px}.sub{colo
 button,.btn{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:11px 12px;border-radius:10px;text-decoration:none;text-align:center;display:inline-block}
 .pri{background:var(--ac);color:var(--ac2);border-color:var(--ac);font-weight:600}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin:10px 0}
-.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1 1 90px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1 1 90px;min-width:0}
 label{font-size:12px;color:var(--mut);display:block;margin-bottom:2px}
 input,select{width:100%;font:inherit;padding:9px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx)}
+#sheet{overflow:hidden}
+.fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;margin-top:10px}
+.fgrid>div{min-width:0}.fgrid .full{grid-column:1/-1}
+.fgrid label{margin-bottom:4px}
+.fgrid input{display:block;width:100%;min-width:0;max-width:100%;height:44px}
+input[type=date],input[type=time]{min-height:44px}
 .tk{font-weight:700;font-size:17px}.badge{font-size:13px;padding:2px 9px;border-radius:99px;border:1px solid currentColor;white-space:nowrap;font-weight:600}
 .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .g{color:var(--g)}.y{color:var(--y)}.r{color:var(--r)}.mut{color:var(--mut);font-size:12.5px}
@@ -49,8 +55,14 @@ details p{font-size:13.5px;margin:6px 0}
 <div id="holdsw"><h2>Holdings</h2><div id="holds"></div></div>
 <div id="sheet" class="card hide">
   <div class="top"><div class="tk" id="s_t"></div><button id="s_x">Cancel</button></div>
-  <div class="row" style="margin-top:8px"><div><label>Buy date</label><input id="b_d" type="date"></div><div><label>Buy price $</label><input id="b_p" type="number" step="0.001" inputmode="decimal"></div><div><label>Shares</label><input id="b_q" type="number" inputmode="numeric"></div></div>
-  <div class="row" style="margin-top:8px"><div><label>Take profit $</label><input id="b_g" type="number" step="0.001" inputmode="decimal"></div><div><label>Stop loss $</label><input id="b_l" type="number" step="0.001" inputmode="decimal"></div><div><label>Reminder time (your local time)</label><input id="b_tm" type="time" value="20:00"></div></div>
+  <div class="fgrid">
+    <div class="full"><label>Buy date</label><input id="b_d" type="date"></div>
+    <div><label>Buy price $</label><input id="b_p" type="number" step="0.001" inputmode="decimal"></div>
+    <div><label>Shares</label><input id="b_q" type="number" inputmode="numeric"></div>
+    <div><label>Take profit $</label><input id="b_g" type="number" step="0.001" inputmode="decimal"></div>
+    <div><label>Stop loss $</label><input id="b_l" type="number" step="0.001" inputmode="decimal"></div>
+    <div class="full"><label>Reminder time (your local time)</label><input id="b_tm" type="time" value="20:00"></div>
+  </div>
   <div class="mut" id="prev" style="margin-top:8px"></div>
   <div class="acts"><button class="pri" id="save">Confirm and add calendar event</button></div>
 </div>
@@ -165,7 +177,7 @@ function render(){
  var pages=Math.max(1,Math.ceil(all.length/10));if(PG>=pages)PG=pages-1;if(PG<0)PG=0;
  $("cnt").textContent=qq?all.length+" found for “"+Q.trim()+"” (filters ignored)":all.length+" shown of "+(D.stocks||[]).length;
  $("pager").style.display=pages>1?"flex":"none";$("pt").textContent="Page "+(PG+1)+" of "+pages;$("pp").disabled=PG===0;$("pn").disabled=PG>=pages-1;
- $("list").innerHTML=all.length?all.slice(PG*10,PG*10+10).map(card).join(""):qq?'<div class="card mut">No stock found. It may not have passed the first filters in the last scan: price from $0.10 to $10.0, short float of 15% or more, and enough daily volume.</div>':'<div class="card mut">No stock matches these filters. On many days no stock qualifies, because the rules are strict. Try the Wait or Reject filters to see why stocks were left out.</div>';
+ $("list").innerHTML=all.length?all.slice(PG*10,PG*10+10).map(card).join(""):qq?'<div class="card mut">No stock found. It may not have passed the first filters in the last scan: price from $0.10 to $10, short float of 15% or more, and enough daily volume.</div>':'<div class="card mut">No stock matches these filters. On many days no stock qualifies, because the rules are strict. Try the Wait or Reject filters to see why stocks were left out.</div>';
  Array.prototype.forEach.call($("list").querySelectorAll("[data-t]"),function(b){b.onchange=function(){var t=b.getAttribute("data-t");
   if(b.checked)openSheet(t);else{S.h=S.h.filter(function(h){return h.t!==t||h.sold});sv();rh();render()}}})}
 
