@@ -39,7 +39,7 @@ label{line-height:1.25;min-height:15px}
 <details class="card steps" open><summary style="font-weight:600;cursor:pointer">How this page works</summary>
 <p><strong>1. Add a trade:</strong> When you buy, enter the ticker, buy price and stop loss. If the stock is in today’s scan, its score and decision are filled in for you.</p>
 <p><strong>2. Close the trade:</strong> When you sell, open the trade below, enter the sell price and tap Close trade.</p>
-<p><strong>3. Sync to your private repo (set up once):</strong> Open “Private repo sync” below and enter your data repo and a token. After that, every change is saved to <strong>trades.json</strong> in the private repo automatically. Without sync, trades stay only in this browser.</p>
+<p><strong>3. Sync to your private repo (set up once):</strong> Under Private repo sync, open Token and repo settings and enter your data repo and a token. After that, every change is saved to <strong>trades.json</strong> in the private repo automatically. Without sync, trades stay only in this browser.</p>
 <p><strong>4. What the model does with it:</strong> The weekly job reads trades.json and writes your realized results by score into the private repo’s report.json. The Predictability box on this page shows the same numbers right away.</p>
 </details>
 
@@ -61,7 +61,10 @@ label{line-height:1.25;min-height:15px}
 <h2>Your trades</h2>
 <div id="list"></div>
 
-<details class="card steps"><summary style="font-weight:600;cursor:pointer">Private repo sync (saves trades.json automatically)</summary>
+<div class="card steps"><h2 style="margin-top:0">Private repo sync</h2>
+<div class="mut" id="sync"></div>
+<div class="acts"><button id="cn" class="pri">Save now</button><button id="cl">Load trades from the repo</button><button id="cs">Save settings and test</button></div>
+<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">Token and repo settings</summary>
 <div class="mut" style="margin:8px 0">
 <strong>One-time setup:</strong><br>
 1. On GitHub, open Settings, then Developer settings, then Personal access tokens, then Fine-grained tokens.<br>
@@ -69,18 +72,18 @@ label{line-height:1.25;min-height:15px}
 3. Under Repository access, choose Only select repositories and pick your private data repo.<br>
 4. Under Permissions, set Contents to Read and write.<br>
 5. Copy the token, then enter it below with your repo name, for example username/squeeze-data.<br>
-<strong>Safety:</strong> The token is kept only in this browser and is sent only to GitHub. Use a separate token from the one in your workflow secrets, so you can revoke it on its own. If you lose the phone, revoke the token.</div>
+6. Tap Save settings and test.<br>
+<strong>Safety:</strong> The token is kept only in this browser and is sent only to GitHub. If you lose the phone, revoke the token.</div>
 <div class="stack">
 <div><label>Private data repo (username/name)</label><input id="cr" autocapitalize="none" placeholder="username/squeeze-data"></div>
 <div><label>Token</label><input id="ct" type="password" autocomplete="off" placeholder="github_pat_..."></div>
 <div><label style="display:flex;gap:8px;align-items:center"><input id="ca" type="checkbox" style="width:22px;height:22px;flex:none"> Save automatically after every change</label></div>
-</div>
-<div class="acts"><button id="cs" class="pri">Save settings and test</button><button id="cl">Load trades from the repo</button><button id="cn">Save now</button></div>
-<div class="mut" id="sync" style="margin-top:6px"></div>
-<details style="margin-top:10px"><summary class="mut" style="cursor:pointer">Manual export or import (backup)</summary>
+</div></details>
+<details style="margin-top:8px"><summary class="mut" style="cursor:pointer">Manual export or import (backup)</summary>
 <textarea id="io" rows="5" style="margin-top:6px"></textarea>
 <div class="acts"><button id="exp">Show export</button><button id="cp">Copy</button><button id="imp">Import</button></div>
-<div class="mut" id="iomsg" style="margin-top:6px"></div></details></details>
+<div class="mut" id="iomsg" style="margin-top:6px"></div></details>
+</div>
 
 <div class="warn"><strong>Small samples:</strong> A few trades prove nothing. Wins and losses on a handful of trades are mostly luck.<br>
 <strong>Bias:</strong> You choose which signals to trade, so these results are not a test of the whole screener. The screener’s own track record on the main page uses every scan.<br>
@@ -187,6 +190,7 @@ $("cp").onclick=function(){$("io").value=JSON.stringify(T,null,1);var ok=false;t
 $("imp").onclick=function(){try{var a=JSON.parse($("io").value);if(!Array.isArray(a))throw 0;var have={};T.forEach(function(t){have[t.id]=1});var n=0;
  a.forEach(function(t){if(t&&t.t&&t.bp>0){if(!t.id||have[t.id])t.id=String(Date.now())+Math.floor(Math.random()*100000);have[t.id]=1;T.push(t);n++}});sv();render();$("iomsg").textContent=n+" trades imported."}catch(e){$("iomsg").textContent="That text is not a valid export."}};
 $("cr").value=C.repo;$("ct").value=C.token;$("ca").checked=!!C.auto;
+say(C.repo&&C.token?"Sync is set up for "+C.repo+(C.auto?". Trades save automatically after every change.":". Automatic saving is off."):"Sync is not set up yet. Open Token and repo settings below.");
 $("cs").onclick=async function(){C.repo=$("cr").value.trim();C.token=$("ct").value.trim();C.auto=$("ca").checked;
  try{localStorage.setItem(CK,JSON.stringify(C))}catch(e){}
  if(!C.repo||!C.token){say("Enter the repo and token first.",true);return}
